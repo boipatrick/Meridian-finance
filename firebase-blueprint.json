@@ -1,0 +1,395 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Root user profile document for Meridian single-user workspace.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Private user settings, tax/SHA metadata, cycle bounds, and security lock configuration.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "privacyMasked": { "type": "boolean" },
+        "kraPinMasked": { "type": "string", "maxLength": 20 },
+        "taxReliefInsurance": { "type": "number" },
+        "taxReliefPension": { "type": "number" },
+        "emergencyTargetOverride": { "type": "number" },
+        "mpesaResearchNotes": { "type": "string", "maxLength": 4000 },
+        "currentCycleStart": { "type": "string", "maxLength": 20 },
+        "currentCycleEnd": { "type": "string", "maxLength": 20 },
+        "cycleEndUnconfirmed": { "type": "boolean" },
+        "cycleEndOptions": { "type": "string", "maxLength": 120 },
+        "pinHash": { "type": "string", "maxLength": 256 },
+        "pinSalt": { "type": "string", "maxLength": 128 },
+        "totpEnabled": { "type": "boolean" },
+        "totpSecret": { "type": "string", "maxLength": 128 },
+        "webauthnCredentialId": { "type": "string", "maxLength": 512 },
+        "revokedBefore": { "type": "number" },
+        "inactivityLockMinutes": { "type": "number" },
+        "lockOnBackground": { "type": "boolean" },
+        "fulizaDec10Applied": { "type": "boolean" },
+        "investmentStepperSteps": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "theme", "privacyMasked", "updatedAt"]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "Financial account (M-Pesa wallet, bank, mobile bank, investment, SACCO, chama, pension, cash, FX).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "type": {
+          "type": "string",
+          "enum": [
+            "mpesa_wallet",
+            "bank",
+            "mobile_bank",
+            "investment",
+            "sacco",
+            "chama",
+            "pension",
+            "cash",
+            "foreign_currency"
+          ]
+        },
+        "subtype": { "type": "string", "maxLength": 60 },
+        "institution": { "type": "string", "maxLength": 100 },
+        "balance": { "type": "number" },
+        "balanceSet": { "type": "boolean" },
+        "maskedRef": { "type": "string", "maxLength": 20 },
+        "currencyCode": { "type": "string", "maxLength": 10 },
+        "fxRateToKes": { "type": "number" },
+        "userRateNote": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "type", "institution", "balance", "balanceSet", "maskedRef", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Expense or income category.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 80 },
+        "type": { "type": "string", "enum": ["expense", "income"] },
+        "color": { "type": "string", "maxLength": 20 },
+        "icon": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "type", "color", "icon", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Financial transaction with Kenyan payment method, optional M-Pesa code, and fee linking.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 20 },
+        "amount": { "type": "number" },
+        "type": { "type": "string", "enum": ["expense", "income", "transfer"] },
+        "accountId": { "type": "string", "maxLength": 128 },
+        "toAccountId": { "type": "string", "maxLength": 128 },
+        "toDebtId": { "type": "string", "maxLength": 128 },
+        "fundedByDebtId": { "type": "string", "maxLength": 128 },
+        "autoFulizaRepaid": { "type": "number" },
+        "autoFulizaDebtId": { "type": "string", "maxLength": 128 },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Send Money", "Paybill", "Buy Goods (Till)", "Pochi la Biashara", "Cash"]
+        },
+        "mpesaCode": { "type": "string", "maxLength": 32 },
+        "feeAmount": { "type": "number" },
+        "linkedParentTxId": { "type": "string", "maxLength": 128 },
+        "isFeeEntry": { "type": "boolean" },
+        "note": { "type": "string", "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "date", "amount", "type", "accountId", "categoryId", "paymentMethod", "note", "updatedAt"]
+    },
+    "Budget": {
+      "title": "Budget",
+      "description": "Category budget for a pay cycle (supports monthly or recurring daily per workday).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "cycleId": { "type": "string", "maxLength": 40 },
+        "plannedAmount": { "type": "number" },
+        "cadence": { "type": "string", "enum": ["cycle", "daily_workday"] },
+        "dailyAmount": { "type": "number" },
+        "workdaysCount": { "type": "number" },
+        "label": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "categoryId", "cycleId", "plannedAmount", "cadence", "updatedAt"]
+    },
+    "Debt": {
+      "title": "Debt",
+      "description": "Liability or personal loan.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "debtType": {
+          "type": "string",
+          "enum": ["M-Shwari", "KCB M-Pesa", "Fuliza", "HELB", "SACCO loan", "Bank loan", "Credit card", "Friends and family"]
+        },
+        "lender": { "type": "string", "maxLength": 100 },
+        "balance": { "type": "number" },
+        "creditLimit": { "type": "number" },
+        "trackTerms": { "type": "boolean" },
+        "interestRate": { "type": "number" },
+        "monthlyRepayment": { "type": "number" },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "note": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "debtType", "lender", "balance", "trackTerms", "updatedAt"]
+    },
+    "Receivable": {
+      "title": "Receivable",
+      "description": "Optional Money owed to me item.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "person": { "type": "string", "maxLength": 100 },
+        "amount": { "type": "number" },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "note": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["pending", "settled"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "person", "amount", "status", "updatedAt"]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "Savings goal with optional deadline or work-on-slowly mode.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "targetAmount": { "type": "number" },
+        "savedAmount": { "type": "number" },
+        "hasDeadline": { "type": "boolean" },
+        "deadline": { "type": "string", "maxLength": 20 },
+        "isEmergencyFund": { "type": "boolean" },
+        "paceLabel": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "targetAmount", "savedAmount", "hasDeadline", "updatedAt"]
+    },
+    "Holding": {
+      "title": "Holding",
+      "description": "Investment holding with user-entered rate and date.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "provider": { "type": "string", "maxLength": 100 },
+        "ticker": { "type": "string", "maxLength": 24 },
+        "assetClass": { "type": "string", "enum": ["Money Market Fund", "Treasury Bills & Bonds", "SACCO", "Unit Trust", "NSE Stocks", "Pension Scheme"] },
+        "units": { "type": "number" },
+        "costBasis": { "type": "number" },
+        "currentValue": { "type": "number" },
+        "currentRate": { "type": "number" },
+        "rateSource": { "type": "string", "maxLength": 120 },
+        "rateDate": { "type": "string", "maxLength": 20 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "ticker", "assetClass", "units", "costBasis", "currentValue", "updatedAt"]
+    },
+    "WatchlistItem": {
+      "title": "WatchlistItem",
+      "description": "Kenyan investment option or provider being researched by the user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "assetClass": { "type": "string", "enum": ["Money Market Fund", "Treasury Bills & Bonds", "SACCO", "Unit Trust", "NSE Stocks", "Pension Scheme"] },
+        "providerName": { "type": "string", "maxLength": 120 },
+        "rate": { "type": "number" },
+        "dateChecked": { "type": "string", "maxLength": 20 },
+        "source": { "type": "string", "maxLength": 160 },
+        "minimumDeposit": { "type": "string", "maxLength": 80 },
+        "fees": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["Researching", "Shortlisted", "Rejected", "Invested"] },
+        "questions": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "assetClass", "providerName", "status", "questions", "updatedAt"]
+    },
+    "ResearchNote": {
+      "title": "ResearchNote",
+      "description": "Structured investment research note card with tags, linked option, source link, and pin status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 140 },
+        "linkedOption": { "type": "string", "maxLength": 60 },
+        "date": { "type": "string", "maxLength": 20 },
+        "sourceUrl": { "type": "string", "maxLength": 300 },
+        "tags": { "type": "array" },
+        "body": { "type": "string", "maxLength": 4000 },
+        "pinned": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "linkedOption", "date", "tags", "body", "pinned", "updatedAt"]
+    },
+    "Paycheck": {
+      "title": "Paycheck",
+      "description": "Monthly salary record with Kenyan statutory deductions and expected/received status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "cycleId": { "type": "string", "maxLength": 40 },
+        "label": { "type": "string", "maxLength": 80 },
+        "grossPay": { "type": "number" },
+        "paye": { "type": "number" },
+        "nssfTier1": { "type": "number" },
+        "nssfTier2": { "type": "number" },
+        "shif": { "type": "number" },
+        "housingLevy": { "type": "number" },
+        "netPay": { "type": "number" },
+        "status": { "type": "string", "enum": ["expected", "received"] },
+        "destinationAccountId": { "type": "string", "maxLength": 128 },
+        "plannedAccountNote": { "type": "string", "maxLength": 120 },
+        "payDate": { "type": "string", "maxLength": 20 },
+        "cycleStart": { "type": "string", "maxLength": 20 },
+        "cycleEnd": { "type": "string", "maxLength": 20 },
+        "cycleEndUnconfirmed": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "cycleId", "label", "grossPay", "paye", "nssfTier1", "nssfTier2", "shif", "housingLevy", "netPay", "status", "destinationAccountId", "updatedAt"]
+    },
+    "RecurringRule": {
+      "title": "RecurringRule",
+      "description": "Recurring expense or income rule.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "type": { "type": "string", "enum": ["expense", "income"] },
+        "amount": { "type": "number" },
+        "cadence": { "type": "string", "enum": ["monthly", "workday"] },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "accountId": { "type": "string", "maxLength": 128 },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Send Money", "Paybill", "Buy Goods (Till)", "Pochi la Biashara", "Cash"]
+        },
+        "nextDate": { "type": "string", "maxLength": 20 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "type", "amount", "cadence", "categoryId", "accountId", "paymentMethod", "active", "updatedAt"]
+    },
+    "InsurancePolicy": {
+      "title": "InsurancePolicy",
+      "description": "Health and insurance policy tracking including SHA.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "policyType": { "type": "string", "maxLength": 60 },
+        "memberNumberMasked": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["Active", "Pending", "Inactive"] },
+        "monthlyContribution": { "type": "number" },
+        "note": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "policyType", "status", "monthlyContribution", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Security audit log for sign-ins, unlocks, exports, and device sign-outs.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "eventType": { "type": "string", "enum": ["sign_in", "unlock", "lock", "export_csv", "sign_out_all", "pin_change"] },
+        "detail": { "type": "string", "maxLength": 200 },
+        "deviceLabel": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "eventType", "detail", "deviceLabel", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Signed-in user root document."
+    },
+    "/users/{userId}/private/settings": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Private user settings, tax reliefs, cycle bounds, and security settings."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "User's Kenyan financial accounts."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "User's budget categories."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "User's recorded transactions."
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/Budget" },
+      "description": "Cycle-based category budgets."
+    },
+    "/users/{userId}/debts/{debtId}": {
+      "schema": { "$ref": "#/entities/Debt" },
+      "description": "User's debts and personal loans."
+    },
+    "/users/{userId}/receivables/{receivableId}": {
+      "schema": { "$ref": "#/entities/Receivable" },
+      "description": "Optional Money owed to me records."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/Goal" },
+      "description": "User's savings goals."
+    },
+    "/users/{userId}/holdings/{holdingId}": {
+      "schema": { "$ref": "#/entities/Holding" },
+      "description": "User's investment holdings."
+    },
+    "/users/{userId}/watchlist/{watchId}": {
+      "schema": { "$ref": "#/entities/WatchlistItem" },
+      "description": "User's investment research watchlist items."
+    },
+    "/users/{userId}/researchNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/ResearchNote" },
+      "description": "User's structured investment research notes."
+    },
+    "/users/{userId}/paychecks/{paycheckId}": {
+      "schema": { "$ref": "#/entities/Paycheck" },
+      "description": "Monthly salary cycles and statutory deduction breakdowns."
+    },
+    "/users/{userId}/recurring/{recurringId}": {
+      "schema": { "$ref": "#/entities/RecurringRule" },
+      "description": "Recurring expense and income schedules."
+    },
+    "/users/{userId}/insurance/{policyId}": {
+      "schema": { "$ref": "#/entities/InsurancePolicy" },
+      "description": "SHA and other insurance policies."
+    },
+    "/users/{userId}/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Security activity audit log."
+    }
+  }
+}

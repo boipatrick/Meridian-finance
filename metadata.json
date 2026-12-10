@@ -1,0 +1,6 @@
+{
+  "name": "My Finances",
+  "description": "Responsive personal finance tracker for accounts, budgets, investments, debts, and savings goals.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
