@@ -66,25 +66,35 @@ export function TransactionModal() {
       setNote(editing.note);
       setFundedByDebtId(editing.fundedByDebtId || '');
     } else {
-      const initialType = txModal.defaultType;
+      const prefill = txModal.prefill;
+      const initialType = prefill?.type || txModal.defaultType;
       setType(initialType);
-      setAmount('');
-      const defaultAcc = state.accounts[0]?.id || '';
-      const secondAcc = state.accounts[1]?.id || '';
+      setAmount(prefill?.amount ? String(prefill.amount) : '');
+      const defaultAcc = prefill?.accountId || state.accounts[0]?.id || '';
+      const secondAcc =
+        state.accounts.find((a) => a.id !== defaultAcc)?.id ||
+        state.accounts[1]?.id ||
+        '';
       setAccountId(defaultAcc);
-      setTransferTarget(secondAcc ? `acc:${secondAcc}` : '');
+      if (prefill?.toDebtId) {
+        setTransferTarget(`debt:${prefill.toDebtId}`);
+      } else if (prefill?.toAccountId) {
+        setTransferTarget(`acc:${prefill.toAccountId}`);
+      } else {
+        setTransferTarget(secondAcc ? `acc:${secondAcc}` : '');
+      }
       const cats = state.categories.filter(
         (c) => c.type === (initialType === 'income' ? 'income' : 'expense')
       );
-      setCategoryId(cats[0]?.id || '');
-      setPaymentMethod('Send Money');
-      setMpesaCode('');
+      setCategoryId(prefill?.categoryId || cats[0]?.id || '');
+      setPaymentMethod(prefill?.paymentMethod || 'Send Money');
+      setMpesaCode(prefill?.mpesaCode || '');
       setFeeAmount('');
-      setDate(new Date().toISOString().slice(0, 10));
-      setNote('');
-      setFundedByDebtId('');
+      setDate(prefill?.date || new Date().toISOString().slice(0, 10));
+      setNote(prefill?.note || '');
+      setFundedByDebtId(prefill?.fundedByDebtId || '');
     }
-  }, [txModal.isOpen, txModal.defaultType, editing, state.accounts, state.categories]);
+  }, [txModal.isOpen, txModal.defaultType, txModal.prefill, editing, state.accounts, state.categories]);
 
   useEffect(() => {
     if (type === 'transfer') return;

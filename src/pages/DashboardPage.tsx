@@ -7,6 +7,7 @@ import {
   ClipboardPaste,
   Plus,
   Repeat,
+  Sparkles,
   Target,
   Wallet,
 } from 'lucide-react';
@@ -176,6 +177,14 @@ export function DashboardPage() {
                   >
                     <ClipboardPaste className="w-3.5 h-3.5 text-[#D6F53C]" />
                     Paste SMS
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActivePage('advisor')}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#D6F53C] text-[#14151F] text-xs font-bold hover:brightness-95 transition-all cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Allocate extra KSh
                   </button>
                 </div>
               </div>

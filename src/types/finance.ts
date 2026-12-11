@@ -27,7 +27,8 @@ export type NavPage =
   | 'accounts'
   | 'investments'
   | 'goals'
-  | 'tax';
+  | 'tax'
+  | 'advisor';
 
 export type DebtType =
   | 'M-Shwari'

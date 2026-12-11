@@ -15,6 +15,7 @@ import { GoalsPage } from './pages/GoalsPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { InvestmentsPage } from './pages/InvestmentsPage';
 import { TaxPage } from './pages/TaxPage';
+import { AdvisorPage } from './pages/AdvisorPage';
 
 function AppShell() {
   const {
@@ -56,6 +57,8 @@ function AppShell() {
         return <GoalsPage />;
       case 'tax':
         return <TaxPage />;
+      case 'advisor':
+        return <AdvisorPage />;
       default:
         return <DashboardPage />;
     }

@@ -23,6 +23,7 @@ const PAGE_SUBTITLES: Record<NavPage, string> = {
   investments: 'CIC MMF, research notes, and Kenyan investment options.',
   goals: 'Emergency fund and steady-pace savings targets.',
   tax: 'KRA PIN, PAYE summary, tax reliefs, and SHA insurance.',
+  advisor: 'Allocate extra income and plan your fastest route to financial freedom.',
 };
 
 export function Header() {

@@ -79,6 +79,7 @@ interface TransactionModalState {
   isOpen: boolean;
   defaultType: TransactionType;
   editingTransaction: Transaction | null;
+  prefill?: Partial<Omit<Transaction, 'id'>>;
 }
 
 interface FinanceContextValue {
@@ -115,7 +116,10 @@ interface FinanceContextValue {
   togglePrivacyMask: () => void;
   updateSettings: (partial: Partial<UserSettings>) => void;
   txModal: TransactionModalState;
-  openAddTransaction: (type?: TransactionType) => void;
+  openAddTransaction: (
+    type?: TransactionType,
+    prefill?: Partial<Omit<Transaction, 'id'>>
+  ) => void;
   openEditTransaction: (tx: Transaction) => void;
   closeTransactionModal: () => void;
   isSmsModalOpen: boolean;
@@ -957,16 +961,34 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   }, [state.categories, state.budgets, state.transactions, selectedCycleId, activeCycleBounds]);
 
   // Modal controls
-  const openAddTransaction = (type: TransactionType = 'expense') => {
-    setTxModal({ isOpen: true, defaultType: type, editingTransaction: null });
+  const openAddTransaction = (
+    type: TransactionType = 'expense',
+    prefill?: Partial<Omit<Transaction, 'id'>>
+  ) => {
+    setTxModal({
+      isOpen: true,
+      defaultType: type,
+      editingTransaction: null,
+      prefill,
+    });
   };
 
   const openEditTransaction = (tx: Transaction) => {
-    setTxModal({ isOpen: true, defaultType: tx.type, editingTransaction: tx });
+    setTxModal({
+      isOpen: true,
+      defaultType: tx.type,
+      editingTransaction: tx,
+      prefill: undefined,
+    });
   };
 
   const closeTransactionModal = () => {
-    setTxModal((prev) => ({ ...prev, isOpen: false, editingTransaction: null }));
+    setTxModal((prev) => ({
+      ...prev,
+      isOpen: false,
+      editingTransaction: null,
+      prefill: undefined,
+    }));
   };
 
   const addTransaction = (txData: Omit<Transaction, 'id'>) => {

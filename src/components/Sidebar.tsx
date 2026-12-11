@@ -8,6 +8,7 @@ import {
   PieChart,
   Plus,
   ShieldCheck,
+  Sparkles,
   Target,
   TrendingUp,
   Wallet,
@@ -31,6 +32,7 @@ const NAV_ITEMS: {
   { id: 'investments', label: 'Investments', icon: TrendingUp },
   { id: 'goals', label: 'Goals', icon: Target },
   { id: 'tax', label: 'Tax & SHA', icon: ShieldCheck },
+  { id: 'advisor', label: 'Freedom AI', icon: Sparkles },
 ];
 
 export function Sidebar() {
@@ -191,7 +193,7 @@ export function Sidebar() {
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open more pages"
             className={`flex flex-col items-center justify-center gap-0.5 px-2.5 py-1.5 rounded-2xl min-w-[54px] min-h-[44px] text-[11px] font-medium transition-colors ${
-              ['accounts', 'investments', 'goals', 'tax'].includes(activePage)
+              ['accounts', 'investments', 'goals', 'tax', 'advisor'].includes(activePage)
                 ? 'text-[#5B3DF5] dark:text-[#A996FF] bg-[#EFEBFD] dark:bg-[#28224A]'
                 : 'text-[#6A6C7A] dark:text-[#A0A3B5]'
             }`}
