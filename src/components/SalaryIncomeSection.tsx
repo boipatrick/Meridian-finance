@@ -11,6 +11,7 @@ interface SalaryIncomeSectionProps {
   settings: UserSettings;
   isMasked: boolean;
   onMarkReceived: (paycheckId: string, payDate?: string, accountId?: string) => void;
+  onMarkExpected: (paycheckId: string) => void;
   onUpdateCycleDates: (start: string, end: string, unconfirmed: boolean) => void;
   onUpdatePaycheck: (paycheck: Paycheck) => void;
 }
@@ -28,6 +29,7 @@ export function SalaryIncomeSection({
   settings,
   isMasked,
   onMarkReceived,
+  onMarkExpected,
   onUpdateCycleDates,
   onUpdatePaycheck,
 }: SalaryIncomeSectionProps) {
@@ -260,24 +262,25 @@ export function SalaryIncomeSection({
                       aria-checked={isReceived}
                       aria-label={
                         isReceived
-                          ? `${pay.label} received`
+                          ? `Mark ${pay.label} as pending`
                           : `Mark ${pay.label} as received`
                       }
-                      disabled={isReceived}
                       onClick={() => {
-                        if (!isReceived) {
+                        if (isReceived) {
+                          onMarkExpected(pay.id);
+                        } else {
                           onMarkReceived(pay.id, undefined, chosenAccId);
                         }
                       }}
                       title={
                         isReceived
-                          ? 'Already marked received'
+                          ? `Flip to turn off and mark ${pay.label} pending`
                           : `Flip to mark ${pay.label} received`
                       }
-                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F53C] ${
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F53C] ${
                         isReceived
-                          ? 'bg-[#D6F53C] cursor-default'
-                          : 'bg-white/20 hover:bg-white/30 cursor-pointer'
+                          ? 'bg-[#D6F53C] hover:bg-[#c8e82e]'
+                          : 'bg-white/20 hover:bg-white/30'
                       }`}
                     >
                       <span

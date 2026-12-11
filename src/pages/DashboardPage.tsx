@@ -38,6 +38,7 @@ export function DashboardPage() {
     setIsSmsModalOpen,
     setActivePage,
     markPaycheckReceived,
+    markPaycheckExpected,
     updateCycleDates,
     updatePaycheck,
   } = useFinance();
@@ -256,6 +257,7 @@ export function DashboardPage() {
             settings={state.settings}
             isMasked={isMasked}
             onMarkReceived={markPaycheckReceived}
+            onMarkExpected={markPaycheckExpected}
             onUpdateCycleDates={updateCycleDates}
             onUpdatePaycheck={updatePaycheck}
           />

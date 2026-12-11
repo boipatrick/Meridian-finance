@@ -159,6 +159,7 @@ interface FinanceContextValue {
   deleteResearchNote: (id: string) => void;
   toggleInvestmentStepperStep: (stepId: string) => void;
   markPaycheckReceived: (paycheckId: string, payDate?: string, accountId?: string) => void;
+  markPaycheckExpected: (paycheckId: string) => void;
   updatePaycheck: (paycheck: Paycheck) => void;
   updateCycleDates: (start: string, end: string, unconfirmed: boolean) => void;
   addRecurring: (rule: Omit<RecurringRule, 'id'>) => void;
@@ -1498,6 +1499,94 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const markPaycheckExpected = (paycheckId: string) => {
+    setState((prev) => {
+      const target = prev.paychecks.find((p) => p.id === paycheckId);
+      if (!target || target.status !== 'received') return prev;
+
+      const updatedPaycheck: Paycheck = {
+        ...target,
+        status: 'expected',
+        payDate: '',
+      };
+
+      const expectedNote = `${target.label} (Net Pay)`;
+      const matchingTx =
+        prev.transactions.find(
+          (t) =>
+            t.id.startsWith('tx-sal-') &&
+            t.type === 'income' &&
+            t.categoryId === 'cat-salary' &&
+            t.note === expectedNote &&
+            (!target.payDate || t.date === target.payDate) &&
+            t.accountId === target.destinationAccountId
+        ) ||
+        prev.transactions.find(
+          (t) =>
+            t.id.startsWith('tx-sal-') &&
+            t.type === 'income' &&
+            t.categoryId === 'cat-salary' &&
+            t.note === expectedNote
+        ) ||
+        prev.transactions.find(
+          (t) =>
+            t.type === 'income' &&
+            t.categoryId === 'cat-salary' &&
+            t.note === expectedNote &&
+            Math.abs(t.amount - target.netPay) < 0.01
+        );
+
+      let nextAccounts = prev.accounts;
+      let nextDebts = prev.debts;
+      let nextTransactions = prev.transactions;
+
+      if (matchingTx) {
+        const effects = applyTransactionEffects(
+          prev.accounts,
+          prev.debts,
+          matchingTx,
+          -1
+        );
+        nextAccounts = effects.accounts;
+        nextDebts = effects.debts;
+        nextTransactions = prev.transactions.filter((t) => t.id !== matchingTx.id);
+
+        deleteDocFromCloud('transactions', matchingTx.id);
+        nextAccounts.forEach((a) => {
+          const prevAcc = prev.accounts.find((pa) => pa.id === a.id);
+          if (
+            prevAcc?.balance !== a.balance ||
+            prevAcc?.balanceSet !== a.balanceSet
+          ) {
+            writeDocToCloud('accounts', a.id, a as unknown as Record<string, unknown>);
+          }
+        });
+        nextDebts.forEach((d) => {
+          const prevDebt = prev.debts.find((pd) => pd.id === d.id);
+          if (prevDebt?.balance !== d.balance) {
+            writeDocToCloud('debts', d.id, d as unknown as Record<string, unknown>);
+          }
+        });
+      }
+
+      writeDocToCloud(
+        'paychecks',
+        updatedPaycheck.id,
+        updatedPaycheck as unknown as Record<string, unknown>
+      );
+
+      return {
+        ...prev,
+        accounts: nextAccounts,
+        debts: nextDebts,
+        paychecks: prev.paychecks.map((p) =>
+          p.id === paycheckId ? updatedPaycheck : p
+        ),
+        transactions: nextTransactions,
+      };
+    });
+  };
+
   const updatePaycheck = (paycheck: Paycheck) => {
     setState((prev) => ({
       ...prev,
@@ -1695,6 +1784,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         deleteResearchNote,
         toggleInvestmentStepperStep,
         markPaycheckReceived,
+        markPaycheckExpected,
         updatePaycheck,
         updateCycleDates,
         addRecurring,
