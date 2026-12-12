@@ -324,6 +324,46 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "eventType", "detail", "deviceLabel", "createdAt"]
+    },
+    "LifeTask": {
+      "title": "LifeTask",
+      "description": "Personal To-Do task linked to an optional life pillar and priority.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "aspect": {
+          "type": "string",
+          "enum": ["general", "finance", "health", "nutrition", "fitness", "learning", "habits"]
+        },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "completed": { "type": "boolean" },
+        "note": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "aspect", "priority", "completed", "updatedAt"]
+    },
+    "LifePillar": {
+      "title": "LifePillar",
+      "description": "Personal tracker state and checklist for a non-finance life pillar.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "aspect": {
+          "type": "string",
+          "enum": ["health", "nutrition", "fitness", "learning", "habits"]
+        },
+        "metricLabel": { "type": "string", "maxLength": 60 },
+        "metricValue": { "type": "number" },
+        "metricTarget": { "type": "number" },
+        "metricUnit": { "type": "string", "maxLength": 24 },
+        "secondaryText": { "type": "string", "maxLength": 120 },
+        "items": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "aspect", "metricLabel", "metricValue", "metricTarget", "metricUnit", "secondaryText", "items", "notes", "updatedAt"]
     }
   },
   "firestore": {
@@ -390,6 +430,14 @@
     "/users/{userId}/activityLogs/{logId}": {
       "schema": { "$ref": "#/entities/ActivityLog" },
       "description": "Security activity audit log."
+    },
+    "/users/{userId}/lifeTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/LifeTask" },
+      "description": "Personal To-Do tasks across all life aspects."
+    },
+    "/users/{userId}/lifePillars/{pillarId}": {
+      "schema": { "$ref": "#/entities/LifePillar" },
+      "description": "Per-aspect live metrics, checklists, and notes for Health, Nutrition, Fitness, Learning, and Habits."
     }
   }
 }

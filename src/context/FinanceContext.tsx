@@ -46,6 +46,7 @@ import {
   Goal,
   Holding,
   InsurancePolicy,
+  LifeAspect,
   NavPage,
   Paycheck,
   Receivable,
@@ -88,6 +89,8 @@ interface FinanceContextValue {
   authReady: boolean;
   isOnline: boolean;
   syncStatus: 'local' | 'syncing' | 'synced' | 'offline';
+  activeAspect: LifeAspect;
+  setActiveAspect: (aspect: LifeAspect) => void;
   activePage: NavPage;
   setActivePage: (page: NavPage) => void;
   selectedCycleId: string;
@@ -322,6 +325,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   );
   const [syncStatus, setSyncStatus] = useState<'local' | 'syncing' | 'synced' | 'offline'>('local');
 
+  const [activeAspect, setActiveAspect] = useState<LifeAspect>('overview');
   const [activePage, setActivePage] = useState<NavPage>('dashboard');
   const [selectedCycleId, setSelectedCycleId] = useState<string>(
     () => loadInitialState().settings.currentCycleId || '2026-12'
@@ -371,9 +375,10 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Automatically open Paste SMS modal with shared text once app is unlocked
+  // Automatically switch to Finance and open Paste SMS modal with shared text once app is unlocked
   useEffect(() => {
     if (sharedSmsDraft && !isLocked) {
+      setActiveAspect('finance');
       setIsSmsModalOpen(true);
     }
   }, [sharedSmsDraft, isLocked]);
@@ -1716,6 +1721,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         authReady,
         isOnline,
         syncStatus,
+        activeAspect,
+        setActiveAspect,
         activePage,
         setActivePage,
         selectedCycleId,

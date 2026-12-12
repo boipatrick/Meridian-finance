@@ -341,6 +341,43 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidLifeTask(data, userId) {
+      return data.keys().hasAll(['uid', 'title', 'aspect', 'priority', 'completed', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'title', 'aspect', 'priority', 'dueDate', 'completed', 'note', 'updatedAt'])
+        && data.uid == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.aspect in ['general', 'finance', 'health', 'nutrition', 'fitness', 'learning', 'habits']
+        && data.priority in ['low', 'medium', 'high']
+        && isOptStr(data, 'dueDate', 20)
+        && data.completed is bool
+        && isOptStr(data, 'note', 300)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLifePillar(data, userId) {
+      return data.keys().hasAll(['uid', 'aspect', 'metricLabel', 'metricValue', 'metricTarget', 'metricUnit', 'secondaryText', 'items', 'notes', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'aspect', 'metricLabel', 'metricValue', 'metricTarget', 'metricUnit', 'secondaryText', 'items', 'notes', 'updatedAt'])
+        && data.uid == userId
+        && data.aspect in ['health', 'nutrition', 'fitness', 'learning', 'habits']
+        && data.metricLabel is string && data.metricLabel.size() <= 60
+        && data.metricValue is number && data.metricValue >= 0
+        && data.metricTarget is number && data.metricTarget >= 0
+        && data.metricUnit is string && data.metricUnit.size() <= 24
+        && data.secondaryText is string && data.secondaryText.size() <= 120
+        && data.items is list && data.items.size() <= 12
+        && (data.items.size() == 0 || (
+          data.items[0] is map
+          && data.items[0].keys().hasAll(['id', 'label', 'detail', 'done'])
+          && data.items[0].keys().hasOnly(['id', 'label', 'detail', 'done'])
+          && data.items[0].id is string && data.items[0].id.size() <= 64
+          && data.items[0].label is string && data.items[0].label.size() <= 100
+          && data.items[0].detail is string && data.items[0].detail.size() <= 80
+          && data.items[0].done is bool
+        ))
+        && data.notes is string && data.notes.size() <= 2000
+        && data.updatedAt is timestamp;
+    }
+
     // User root document (strictly owner-isolated)
     match /users/{userId} {
       allow get: if isOwner(userId);
@@ -491,6 +528,22 @@ service cloud.firestore {
         allow create: if isOwner(userId) && isValidId(logId) && isValidActivityLog(incoming(), userId) && hasParentUser(userId) && incoming().createdAt == request.time;
         allow update: if false;
         allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /lifeTasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(taskId) && isValidLifeTask(incoming(), userId) && hasParentUser(userId) && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId) && isValidId(taskId) && isValidLifeTask(incoming(), userId) && hasParentUser(userId) && incoming().uid == existing().uid && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'aspect', 'priority', 'dueDate', 'completed', 'note', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /lifePillars/{pillarId} {
+        allow get: if isOwner(userId) && isValidId(pillarId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(pillarId) && isValidLifePillar(incoming(), userId) && hasParentUser(userId) && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId) && isValidId(pillarId) && isValidLifePillar(incoming(), userId) && hasParentUser(userId) && incoming().uid == existing().uid && incoming().aspect == existing().aspect && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['metricLabel', 'metricValue', 'metricTarget', 'metricUnit', 'secondaryText', 'items', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(pillarId);
       }
     }
   }

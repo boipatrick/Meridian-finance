@@ -20,6 +20,49 @@ export type TransactionType = 'expense' | 'income' | 'transfer';
 
 export type CategoryType = 'expense' | 'income';
 
+export type LifeAspect =
+  | 'overview'
+  | 'tasks'
+  | 'finance'
+  | 'health'
+  | 'nutrition'
+  | 'fitness'
+  | 'learning'
+  | 'habits';
+
+export type LifePillarAspect = 'health' | 'nutrition' | 'fitness' | 'learning' | 'habits';
+export type LifeTaskAspect = 'general' | 'finance' | LifePillarAspect;
+export type LifeTaskPriority = 'low' | 'medium' | 'high';
+
+export interface LifeTask {
+  id: string;
+  title: string;
+  aspect: LifeTaskAspect;
+  priority: LifeTaskPriority;
+  dueDate?: string;
+  completed: boolean;
+  note?: string;
+}
+
+export interface LifePillarItem {
+  id: string;
+  label: string;
+  detail: string;
+  done: boolean;
+}
+
+export interface LifePillar {
+  id: LifePillarAspect;
+  aspect: LifePillarAspect;
+  metricLabel: string;
+  metricValue: number;
+  metricTarget: number;
+  metricUnit: string;
+  secondaryText: string;
+  items: LifePillarItem[];
+  notes: string;
+}
+
 export type NavPage =
   | 'dashboard'
   | 'history'

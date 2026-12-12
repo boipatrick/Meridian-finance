@@ -479,9 +479,10 @@ ${question}`;
       res.sendFile(path.join(distDir, 'index.html'));
     });
   } else {
+    process.env.DISABLE_HMR = 'true';
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false },
       appType: 'spa',
     });
     app.use(vite.middlewares);
