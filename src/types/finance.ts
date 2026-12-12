@@ -28,11 +28,24 @@ export type LifeAspect =
   | 'nutrition'
   | 'fitness'
   | 'learning'
-  | 'habits';
+  | 'habits'
+  | 'profile';
 
 export type LifePillarAspect = 'health' | 'nutrition' | 'fitness' | 'learning' | 'habits';
 export type LifeTaskAspect = 'general' | 'finance' | LifePillarAspect;
 export type LifeTaskPriority = 'low' | 'medium' | 'high';
+
+export interface PersonalProfile {
+  fullName: string;
+  preferredName: string;
+  tagline: string;
+  location: string;
+  phone: string;
+  birthday: string;
+  bloodGroup: string;
+  emergencyContact: string;
+  vision: string;
+}
 
 export interface LifeTask {
   id: string;

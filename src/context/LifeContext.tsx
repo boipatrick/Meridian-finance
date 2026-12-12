@@ -21,11 +21,25 @@ import {
   LifePillarAspect,
   LifePillarItem,
   LifeTask,
+  PersonalProfile,
 } from '../types/finance';
 import { useFinance } from './FinanceContext';
 
 const TASKS_STORAGE_KEY = 'meridian_life_tasks_v1';
 const PILLARS_STORAGE_KEY = 'meridian_life_pillars_v1';
+const PROFILE_STORAGE_KEY = 'meridian_personal_profile_v1';
+
+const DEFAULT_PROFILE: PersonalProfile = {
+  fullName: 'Patrick Nderu',
+  preferredName: 'Patrick',
+  tagline: 'Personal Hub',
+  location: 'Nairobi, Kenya',
+  phone: '',
+  birthday: '',
+  bloodGroup: '',
+  emergencyContact: '',
+  vision: 'Build lasting financial freedom, stay physically strong, and keep learning every week.',
+};
 
 const DEFAULT_TASKS: LifeTask[] = [
   {
@@ -197,9 +211,46 @@ function sanitizePillar(pillar: LifePillar): LifePillar {
   };
 }
 
+function loadLocalProfile(): PersonalProfile {
+  try {
+    const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+    if (!raw) return DEFAULT_PROFILE;
+    const parsed = JSON.parse(raw) as Partial<PersonalProfile>;
+    return {
+      ...DEFAULT_PROFILE,
+      ...parsed,
+      fullName: (parsed.fullName || DEFAULT_PROFILE.fullName).slice(0, 80),
+      preferredName: (parsed.preferredName || DEFAULT_PROFILE.preferredName).slice(0, 40),
+    };
+  } catch {
+    return DEFAULT_PROFILE;
+  }
+}
+
+function sanitizeProfile(profile: PersonalProfile): PersonalProfile {
+  const fullName = (profile.fullName || '').trim().slice(0, 80) || 'Patrick Nderu';
+  const preferredName =
+    (profile.preferredName || '').trim().slice(0, 40) ||
+    fullName.split(/\s+/)[0] ||
+    'Patrick';
+  return {
+    fullName,
+    preferredName,
+    tagline: (profile.tagline || '').trim().slice(0, 60),
+    location: (profile.location || '').trim().slice(0, 80),
+    phone: (profile.phone || '').trim().slice(0, 32),
+    birthday: (profile.birthday || '').trim().slice(0, 20),
+    bloodGroup: (profile.bloodGroup || '').trim().slice(0, 12),
+    emergencyContact: (profile.emergencyContact || '').trim().slice(0, 100),
+    vision: (profile.vision || '').trim().slice(0, 600),
+  };
+}
+
 interface LifeContextValue {
+  profile: PersonalProfile;
   tasks: LifeTask[];
   pillars: Record<LifePillarAspect, LifePillar>;
+  updateProfile: (partial: Partial<PersonalProfile>) => void;
   addTask: (task: Omit<LifeTask, 'id'>) => void;
   toggleTask: (id: string) => void;
   updateTask: (task: LifeTask) => void;
@@ -217,12 +268,21 @@ const LifeContext = createContext<LifeContextValue | null>(null);
 
 export function LifeProvider({ children }: { children: React.ReactNode }) {
   const { user, authReady } = useFinance();
+  const [profile, setProfile] = useState<PersonalProfile>(loadLocalProfile);
   const [tasks, setTasks] = useState<LifeTask[]>(loadLocalTasks);
   const [pillars, setPillars] = useState<Record<LifePillarAspect, LifePillar>>(
     loadLocalPillars
   );
 
   // Persist locally
+  useEffect(() => {
+    try {
+      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+    } catch {
+      // Ignore quota
+    }
+  }, [profile]);
+
   useEffect(() => {
     try {
       localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(tasks));
@@ -296,9 +356,34 @@ export function LifeProvider({ children }: { children: React.ReactNode }) {
       (err) => handleFirestoreError(err, OperationType.LIST, `users/${uid}/lifePillars`)
     );
 
+    const profileDocRef = doc(db, 'users', uid, 'private', 'profile');
+    const unsubProfile = onSnapshot(
+      profileDocRef,
+      (snap) => {
+        if (!snap.exists()) return;
+        const raw = snap.data() as Partial<PersonalProfile>;
+        setProfile((prev) =>
+          sanitizeProfile({
+            ...prev,
+            fullName: raw.fullName ?? prev.fullName,
+            preferredName: raw.preferredName ?? prev.preferredName,
+            tagline: raw.tagline ?? prev.tagline,
+            location: raw.location ?? prev.location,
+            phone: raw.phone ?? prev.phone,
+            birthday: raw.birthday ?? prev.birthday,
+            bloodGroup: raw.bloodGroup ?? prev.bloodGroup,
+            emergencyContact: raw.emergencyContact ?? prev.emergencyContact,
+            vision: raw.vision ?? prev.vision,
+          })
+        );
+      },
+      (err) => handleFirestoreError(err, OperationType.GET, `users/${uid}/private/profile`)
+    );
+
     return () => {
       unsubTasks();
       unsubPillars();
+      unsubProfile();
     };
   }, [authReady, user?.uid, user?.emailVerified]);
 
@@ -447,11 +532,49 @@ export function LifeProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
+  const writeProfileToCloud = useCallback(
+    async (nextProfile: PersonalProfile) => {
+      if (!user || !user.emailVerified) return;
+      try {
+        const clean = sanitizeProfile(nextProfile);
+        await setDoc(
+          doc(db, 'users', user.uid, 'private', 'profile'),
+          stripUndefined({
+            uid: user.uid,
+            fullName: clean.fullName,
+            preferredName: clean.preferredName,
+            tagline: clean.tagline || undefined,
+            location: clean.location || undefined,
+            phone: clean.phone || undefined,
+            birthday: clean.birthday || undefined,
+            bloodGroup: clean.bloodGroup || undefined,
+            emergencyContact: clean.emergencyContact || undefined,
+            vision: clean.vision || undefined,
+            updatedAt: serverTimestamp(),
+          })
+        );
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `users/${user.uid}/private/profile`);
+      }
+    },
+    [user]
+  );
+
+  const updateProfile = (partial: Partial<PersonalProfile>) => {
+    setProfile((prev) => {
+      const next = sanitizeProfile({ ...prev, ...partial });
+      writeProfileToCloud(next);
+      return next;
+    });
+  };
+
   return (
     <LifeContext.Provider
       value={{
+        profile,
         tasks,
         pillars,
+        updateProfile,
         addTask,
         toggleTask,
         updateTask,

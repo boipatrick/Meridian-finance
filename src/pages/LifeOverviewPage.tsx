@@ -14,7 +14,7 @@ import { maskCurrency } from '../utils/calculations';
 
 export function LifeOverviewPage() {
   const { state, totals, setActiveAspect, setActivePage } = useFinance();
-  const { tasks, pillars, toggleTask } = useLife();
+  const { profile, tasks, pillars, toggleTask } = useLife();
 
   const isMasked = state.settings.privacyMasked;
 
@@ -58,7 +58,9 @@ export function LifeOverviewPage() {
       <section aria-label="Welcome">
         <h1 className="text-[28px] sm:text-[34px] font-bold tracking-tight leading-tight text-balance">
           <span className="text-[#14151F] dark:text-[#F4F4F8]">Welcome back, </span>
-          <span className="text-[#6A6C7A] dark:text-[#A0A3B5]">Patrick</span>
+          <span className="text-[#6A6C7A] dark:text-[#A0A3B5]">
+            {profile.preferredName || 'Patrick'}
+          </span>
         </h1>
         <p className="mt-1 text-sm text-[#6A6C7A] dark:text-[#A0A3B5]">
           Live summaries across your life workspaces · {openTasks.length} open tasks

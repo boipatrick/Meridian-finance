@@ -364,6 +364,25 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "aspect", "metricLabel", "metricValue", "metricTarget", "metricUnit", "secondaryText", "items", "notes", "updatedAt"]
+    },
+    "PersonalProfile": {
+      "title": "PersonalProfile",
+      "description": "Private personal profile details for the top-bar identity page.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "preferredName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "tagline": { "type": "string", "maxLength": 60 },
+        "location": { "type": "string", "maxLength": 80 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "birthday": { "type": "string", "maxLength": 20 },
+        "bloodGroup": { "type": "string", "maxLength": 12 },
+        "emergencyContact": { "type": "string", "maxLength": 100 },
+        "vision": { "type": "string", "maxLength": 600 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "preferredName", "updatedAt"]
     }
   },
   "firestore": {
@@ -438,6 +457,10 @@
     "/users/{userId}/lifePillars/{pillarId}": {
       "schema": { "$ref": "#/entities/LifePillar" },
       "description": "Per-aspect live metrics, checklists, and notes for Health, Nutrition, Fitness, Learning, and Habits."
+    },
+    "/users/{userId}/private/profile": {
+      "schema": { "$ref": "#/entities/PersonalProfile" },
+      "description": "Private personal profile details isolated from public paths."
     }
   }
 }

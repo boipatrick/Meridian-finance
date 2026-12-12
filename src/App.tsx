@@ -19,6 +19,7 @@ import { HistoryPage } from './pages/HistoryPage';
 import { InvestmentsPage } from './pages/InvestmentsPage';
 import { LifeOverviewPage } from './pages/LifeOverviewPage';
 import { LifePillarPage } from './pages/LifePillarPage';
+import { ProfilePage } from './pages/ProfilePage';
 import { TasksPage } from './pages/TasksPage';
 import { TaxPage } from './pages/TaxPage';
 
@@ -105,9 +106,16 @@ function AppShell() {
         </div>
       )}
 
+      {activeAspect === 'profile' && (
+        <main className="flex-1 min-w-0">
+          <ProfilePage />
+        </main>
+      )}
+
       {activeAspect !== 'overview' &&
         activeAspect !== 'tasks' &&
-        activeAspect !== 'finance' && (
+        activeAspect !== 'finance' &&
+        activeAspect !== 'profile' && (
           <main className="flex-1 min-w-0">
             <LifePillarPage aspect={activeAspect} />
           </main>

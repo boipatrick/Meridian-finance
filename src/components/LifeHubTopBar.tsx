@@ -1,6 +1,14 @@
 import { Eye, EyeOff, Lock, Moon, Sun, Wallet } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
+import { useLife } from '../context/LifeContext';
 import { LifeAspect } from '../types/finance';
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'PN';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 export const LIFE_ASPECT_TABS: {
   id: LifeAspect;
@@ -22,7 +30,6 @@ export function LifeHubTopBar() {
     activeAspect,
     setActiveAspect,
     setActivePage,
-    setIsSettingsOpen,
     theme,
     toggleTheme,
     state,
@@ -30,9 +37,11 @@ export function LifeHubTopBar() {
     hasLockConfigured,
     lockApp,
   } = useFinance();
+  const { profile } = useLife();
 
   const isDark = theme === 'dark';
   const isMasked = state.settings.privacyMasked;
+  const initials = getInitials(profile.fullName);
 
   const handleSelectAspect = (aspect: LifeAspect) => {
     setActiveAspect(aspect);
@@ -142,20 +151,25 @@ export function LifeHubTopBar() {
 
           <button
             type="button"
-            onClick={() => setIsSettingsOpen(true)}
-            className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full hover:bg-[#F7F7FB] dark:hover:bg-[#1E202E] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3DF5]"
-            aria-label="Open profile and settings"
-            title="Account, sync & security"
+            onClick={() => handleSelectAspect('profile')}
+            aria-current={activeAspect === 'profile' ? 'page' : undefined}
+            className={`flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3DF5] ${
+              activeAspect === 'profile'
+                ? 'bg-[#EFEBFD] dark:bg-[#28224A] ring-1 ring-[#5B3DF5]/30'
+                : 'hover:bg-[#F7F7FB] dark:hover:bg-[#1E202E]'
+            }`}
+            aria-label="Open personal profile"
+            title="Open your personal profile"
           >
             <span className="w-8 h-8 rounded-full bg-[#5B3DF5] text-white text-xs font-bold flex items-center justify-center shrink-0">
-              PN
+              {initials}
             </span>
             <span className="hidden sm:flex flex-col text-left leading-tight">
               <span className="text-xs font-semibold text-[#14151F] dark:text-[#F4F4F8] whitespace-nowrap">
-                Patrick Nderu
+                {profile.fullName}
               </span>
               <span className="text-[11px] text-[#6A6C7A] dark:text-[#A0A3B5] whitespace-nowrap">
-                Personal Hub
+                {profile.tagline || 'Personal Hub'}
               </span>
             </span>
           </button>

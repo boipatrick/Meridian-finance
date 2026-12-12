@@ -378,6 +378,25 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPersonalProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'fullName', 'preferredName', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'fullName', 'preferredName', 'tagline', 'location',
+          'phone', 'birthday', 'bloodGroup', 'emergencyContact', 'vision', 'updatedAt'
+        ])
+        && data.uid == userId
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80
+        && data.preferredName is string && data.preferredName.size() >= 1 && data.preferredName.size() <= 40
+        && isOptStr(data, 'tagline', 60)
+        && isOptStr(data, 'location', 80)
+        && isOptStr(data, 'phone', 32)
+        && isOptStr(data, 'birthday', 20)
+        && isOptStr(data, 'bloodGroup', 12)
+        && isOptStr(data, 'emergencyContact', 100)
+        && isOptStr(data, 'vision', 600)
+        && data.updatedAt is timestamp;
+    }
+
     // User root document (strictly owner-isolated)
     match /users/{userId} {
       allow get: if isOwner(userId);
@@ -414,6 +433,26 @@ service cloud.firestore {
             'cycleEndOptions', 'pinHash', 'pinSalt', 'totpEnabled', 'totpSecret',
             'webauthnCredentialId', 'revokedBefore', 'inactivityLockMinutes',
             'lockOnBackground', 'fulizaDec10Applied', 'investmentStepperSteps', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      // Private personal profile details
+      match /private/profile {
+        allow get: if isOwner(userId);
+        allow list: if false;
+        allow create: if isOwner(userId)
+          && isValidPersonalProfile(incoming(), userId)
+          && hasParentUser(userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidPersonalProfile(incoming(), userId)
+          && hasParentUser(userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'preferredName', 'tagline', 'location',
+            'phone', 'birthday', 'bloodGroup', 'emergencyContact', 'vision', 'updatedAt'
           ]);
         allow delete: if false;
       }
