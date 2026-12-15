@@ -217,7 +217,7 @@ export function AdvisorPage() {
       setPlanError(
         err instanceof Error
           ? err.message
-          : 'Failed to reach advisor service. Please try again.'
+          : 'Failed to reach Friday AI right now. Please try again.'
       );
     } finally {
       setIsPlanning(false);
@@ -273,7 +273,7 @@ export function AdvisorPage() {
       setQaMessages((prev) => [...prev, advisorMsg]);
     } catch (err) {
       setQaError(
-        err instanceof Error ? err.message : 'Could not reach advisor service.'
+        err instanceof Error ? err.message : 'Could not reach Friday AI right now.'
       );
     } finally {
       setIsAsking(false);
@@ -371,7 +371,7 @@ export function AdvisorPage() {
 
   return (
     <div className="space-y-5">
-      {/* Freedom Baseline Strip */}
+      {/* Baseline Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="rounded-[20px] bg-white dark:bg-[#1C1D2B] border border-[#ECECF4] dark:border-[#27293B] p-4">
           <p className="text-xs font-semibold text-[#6A6C7A] dark:text-[#A0A3B5]">
@@ -422,7 +422,7 @@ export function AdvisorPage() {
         </div>
       </div>
 
-      {/* Main Two-Column Advisor Workspace */}
+      {/* Main Two-Column Friday AI Workspace */}
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_380px] gap-5 items-start">
         {/* LEFT COLUMN: Extra Income Allocator */}
         <div className="space-y-5 min-w-0">
@@ -437,7 +437,7 @@ export function AdvisorPage() {
                 </div>
                 <div>
                   <h2 className="text-lg font-bold text-[#14151F] dark:text-[#F4F4F8]">
-                    Extra Cash Allocation Advisor
+                    Friday AI · Extra Cash Allocator
                   </h2>
                   <p className="text-[13px] text-[#6A6C7A] dark:text-[#A0A3B5]">
                     Enter any money arriving outside your salary to get a personalized split toward financial freedom.
@@ -549,7 +549,7 @@ export function AdvisorPage() {
                 type="text"
                 value={customGoal}
                 onChange={(e) => setCustomGoal(e.target.value)}
-                placeholder="Tell Meridian what matters most with this money..."
+                placeholder="Tell Friday what matters most with this money..."
                 className="w-full rounded-[14px] border border-[#ECECF4] dark:border-[#2E3044] bg-[#F7F7FB] dark:bg-[#14151F] px-4 py-2.5 text-sm text-[#14151F] dark:text-[#F4F4F8] focus:outline-none focus:ring-2 focus:ring-[#5B3DF5]"
               />
             </div>
@@ -691,12 +691,12 @@ export function AdvisorPage() {
                           </h4>
                         </div>
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold capitalize shrink-0 ${
+                          className={`text-[11px] font-bold capitalize shrink-0 ${
                             item.urgency === 'high'
-                              ? 'bg-[#FFF4EF] dark:bg-[#3A1E15] text-[#C2410C] dark:text-[#FCA582]'
+                              ? 'text-[#C2410C] dark:text-[#FCA582]'
                               : item.urgency === 'medium'
-                              ? 'bg-[#EFEBFD] dark:bg-[#28224A] text-[#5B3DF5] dark:text-[#A996FF]'
-                              : 'bg-[#EFFCF1] dark:bg-[#183324] text-[#15803D] dark:text-[#4ADE80]'
+                              ? 'text-[#5B3DF5] dark:text-[#A996FF]'
+                              : 'text-[#15803D] dark:text-[#4ADE80]'
                           }`}
                         >
                           {item.urgency} priority
@@ -773,7 +773,7 @@ export function AdvisorPage() {
           )}
         </div>
 
-        {/* RIGHT COLUMN: Financial Freedom Q&A Coach */}
+        {/* RIGHT COLUMN: Ask Friday AI Q&A */}
         <div className="rounded-[24px] bg-white dark:bg-[#1C1D2B] border border-[#ECECF4] dark:border-[#27293B] p-5 space-y-4">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-full bg-[#EFFCF1] dark:bg-[#183324] text-[#15803D] dark:text-[#4ADE80] flex items-center justify-center shrink-0">
@@ -781,7 +781,7 @@ export function AdvisorPage() {
             </div>
             <div>
               <h3 className="text-base font-bold text-[#14151F] dark:text-[#F4F4F8]">
-                Ask Freedom Coach
+                Ask Friday AI
               </h3>
               <p className="text-xs text-[#6A6C7A] dark:text-[#A0A3B5]">
                 Compare debt payoff vs investing using your Meridian numbers
@@ -853,7 +853,7 @@ export function AdvisorPage() {
               type="text"
               value={qaInput}
               onChange={(e) => setQaInput(e.target.value)}
-              placeholder="Ask a financial question..."
+              placeholder="Ask Friday anything..."
               className="flex-1 min-w-0 rounded-full border border-[#ECECF4] dark:border-[#2E3044] bg-[#F7F7FB] dark:bg-[#14151F] px-4 py-2.5 text-xs text-[#14151F] dark:text-[#F4F4F8] focus:outline-none focus:ring-2 focus:ring-[#5B3DF5]"
             />
             <button

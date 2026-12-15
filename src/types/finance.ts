@@ -135,6 +135,10 @@ export interface Transaction {
   toAccountId?: string;
   toDebtId?: string;
   fundedByDebtId?: string;
+  fromReceivableId?: string;
+  borrowedDebtId?: string;
+  excludeFromIncome?: boolean;
+  skipAutoFulizaSweep?: boolean;
   autoFulizaRepaid?: number;
   autoFulizaDebtId?: string;
   categoryId: string;
@@ -155,6 +159,9 @@ export interface Budget {
   dailyAmount?: number;
   workdaysCount?: number;
   label?: string;
+  autoAdjustedByFriday?: boolean;
+  previousPlannedAmount?: number;
+  fridayAdjustmentReason?: string;
 }
 
 export interface Debt {
@@ -311,6 +318,69 @@ export interface UserSettings {
   lockOnBackground?: boolean;
   fulizaDec10Applied?: boolean;
   investmentStepperSteps?: string[];
+  fridayAutoBudgetEnabled?: boolean;
+  fridayAutoInsightsEnabled?: boolean;
+}
+
+export interface FridaySavingsHighlight {
+  title: string;
+  categoryOrItem: string;
+  currentMonthlyKes: number;
+  potentialMonthlySavingKes: number;
+  actionText: string;
+}
+
+export interface FridayGoalSuggestion {
+  name: string;
+  targetAmountKes: number;
+  suggestedMonthlyKes: number;
+  timelineLabel: string;
+  lifestyleReason: string;
+  paceLabel: string;
+}
+
+export interface FridayExpenseForecast {
+  title: string;
+  categoryId: string;
+  categoryName: string;
+  expectedDate: string;
+  estimatedAmountKes: number;
+  confidence: 'high' | 'medium' | 'low';
+  basis: string;
+}
+
+export interface FridayBudgetAdjustment {
+  categoryId: string;
+  categoryName: string;
+  currentPlannedKes: number;
+  recommendedPlannedKes: number;
+  reason: string;
+}
+
+export interface FridayDealRecommendation {
+  itemName: string;
+  itemType: 'insurance' | 'subscription' | 'utility_fee';
+  currentCostKes: number;
+  alternativeTitle: string;
+  estimatedMonthlyCostKes: number;
+  monthlySavingsKes: number;
+  summary: string;
+}
+
+export interface FridayBriefing {
+  greetingHeadline: string;
+  plainLanguageSpending: string;
+  savingsHighlights: FridaySavingsHighlight[];
+  personalizedGoals: FridayGoalSuggestion[];
+  upcomingForecasts: FridayExpenseForecast[];
+  budgetAdjustments: FridayBudgetAdjustment[];
+  betterDeals: FridayDealRecommendation[];
+}
+
+export interface FridayLiveDealsResponse {
+  summary: string;
+  sources: { title: string; uri: string }[];
+  updatedAt: string;
 }
 
 export interface FinanceState {

@@ -337,6 +337,8 @@ export function HistoryPage() {
                               : `${cat?.name || 'Category'} · ${acc?.name || 'Account'}`}{' '}
                             · {tx.paymentMethod}
                             {tx.fundedByDebtId ? ' · Fuliza' : ''}
+                            {tx.borrowedDebtId ? ' · Debt sent to me (excluded from income)' : ''}
+                            {tx.fromReceivableId ? ' · Receivable repaid' : ''}
                             {tx.autoFulizaRepaid && tx.autoFulizaRepaid > 0
                               ? ` · Auto-cleared ${maskCurrency(tx.autoFulizaRepaid, isMasked)} Fuliza`
                               : ''}

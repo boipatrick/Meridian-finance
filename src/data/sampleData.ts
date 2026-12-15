@@ -19,6 +19,8 @@ export function createSampleData(): FinanceState {
       lockOnBackground: false,
       fulizaDec10Applied: true,
       investmentStepperSteps: [],
+      fridayAutoBudgetEnabled: true,
+      fridayAutoInsightsEnabled: true,
     },
     accounts: [
       {

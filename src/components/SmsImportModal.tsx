@@ -40,6 +40,9 @@ interface EditableBatchItem {
   note: string;
   balanceAfter?: number;
   fundedByFuliza: boolean;
+  incomeRelation: 'regular' | 'receivable' | 'borrowed';
+  fromReceivableId: string;
+  borrowedDebtId: string;
 }
 
 function timeToMinutes(timeStr?: string): number {
@@ -116,6 +119,9 @@ export function SmsImportModal() {
           note: draft.note,
           balanceAfter: draft.balanceAfter,
           fundedByFuliza: Boolean(fulizaDebt && draft.likelyFuliza),
+          incomeRelation: 'regular',
+          fromReceivableId: '',
+          borrowedDebtId: '',
         };
       });
     },
@@ -247,6 +253,16 @@ export function SmsImportModal() {
             item.type === 'expense' && item.fundedByFuliza && fulizaDebt
               ? fulizaDebt.id
               : undefined,
+          fromReceivableId:
+            item.type === 'income' && item.incomeRelation === 'receivable' && item.fromReceivableId
+              ? item.fromReceivableId
+              : undefined,
+          borrowedDebtId:
+            item.type === 'income' && item.incomeRelation === 'borrowed' && item.borrowedDebtId
+              ? item.borrowedDebtId
+              : undefined,
+          excludeFromIncome:
+            item.type === 'income' && item.incomeRelation !== 'regular' ? true : undefined,
           note: item.note.trim() || 'SMS entry',
         };
       })
@@ -642,6 +658,75 @@ export function SmsImportModal() {
                               />
                             </div>
                           </div>
+
+                          {item.type === 'income' && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+                              <div>
+                                <label className="block text-[11px] font-semibold text-[#6A6C7A] dark:text-[#A0A3B5] mb-1">
+                                  Money-in relation
+                                </label>
+                                <select
+                                  value={item.incomeRelation}
+                                  onChange={(e) =>
+                                    updateItem(item.id, {
+                                      incomeRelation: e.target.value as EditableBatchItem['incomeRelation'],
+                                    })
+                                  }
+                                  className="w-full rounded-[10px] border border-[#ECECF4] dark:border-[#2E3044] bg-[#F7F7FB] dark:bg-[#14151F] px-2 py-1.5 text-xs text-[#14151F] dark:text-[#F4F4F8]"
+                                >
+                                  <option value="regular">Earned income / transfer</option>
+                                  <option value="borrowed">Debt / Loan sent to me (adds to debt)</option>
+                                  <option value="receivable">Repayment of money owed to me</option>
+                                </select>
+                              </div>
+
+                              {item.incomeRelation === 'borrowed' && (
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-[#6A6C7A] dark:text-[#A0A3B5] mb-1">
+                                    Debt / Fuliza facility
+                                  </label>
+                                  <select
+                                    value={item.borrowedDebtId}
+                                    onChange={(e) =>
+                                      updateItem(item.id, { borrowedDebtId: e.target.value })
+                                    }
+                                    className="w-full rounded-[10px] border border-[#ECECF4] dark:border-[#2E3044] bg-[#F7F7FB] dark:bg-[#14151F] px-2 py-1.5 text-xs text-[#14151F] dark:text-[#F4F4F8]"
+                                  >
+                                    <option value="">Select debt...</option>
+                                    {state.debts.map((d) => (
+                                      <option key={d.id} value={d.id}>
+                                        {d.name} ({d.debtType})
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                              )}
+
+                              {item.incomeRelation === 'receivable' && (
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-[#6A6C7A] dark:text-[#A0A3B5] mb-1">
+                                    Person who owed you
+                                  </label>
+                                  <select
+                                    value={item.fromReceivableId}
+                                    onChange={(e) =>
+                                      updateItem(item.id, { fromReceivableId: e.target.value })
+                                    }
+                                    className="w-full rounded-[10px] border border-[#ECECF4] dark:border-[#2E3044] bg-[#F7F7FB] dark:bg-[#14151F] px-2 py-1.5 text-xs text-[#14151F] dark:text-[#F4F4F8]"
+                                  >
+                                    <option value="">Select receivable...</option>
+                                    {state.receivables
+                                      .filter((r) => r.status === 'pending')
+                                      .map((r) => (
+                                        <option key={r.id} value={r.id}>
+                                          {r.person} ({formatCurrency(r.amount)})
+                                        </option>
+                                      ))}
+                                  </select>
+                                </div>
+                              )}
+                            </div>
+                          )}
 
                           {fulizaDebt && item.type === 'expense' && (
                             <label className="flex items-center gap-2 text-xs text-[#14151F] dark:text-[#F4F4F8] cursor-pointer pt-0.5">

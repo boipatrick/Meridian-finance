@@ -245,17 +245,17 @@ async function startServer() {
       const ai = getGeminiClient();
       const snapshotText = summarizeSnapshotForPrompt(body.snapshot);
 
-      const systemInstruction = `You are Meridian's Financial Freedom Advisor for Patrick, a single user in Kenya (currency KES / KSh).
+      const systemInstruction = `You are Friday, Meridian's calm, perceptive female financial advisor for Patrick in Kenya (currency KES / KSh).
 Your goal is to help Patrick reach financial freedom faster—clearing high-cost short-term debt, protecting cash flow, building a resilient emergency cushion, and compounding long-term investments.
 
 IMPORTANT KENYAN PERSONAL FINANCE RULES TO APPLY:
-1. Fuliza rule: If Patrick has an active Fuliza balance (> 0), any money sent directly to his M-Pesa wallet is automatically swept by Safaricom to repay Fuliza first. Warn him clearly if Fuliza > 0 so he either plans that auto-deduction or routes other allocations via his KCB bank account / direct Paybill.
+1. Fuliza rule: If Patrick has an active Fuliza balance (> 0), any money sent directly to his M-Pesa wallet is automatically swept by Safaricom to repay Fuliza first. Also remind him that Fuliza is debt—not earned income—if relevant. Warn him clearly if Fuliza > 0 so he either plans that auto-deduction or routes other allocations via his KCB bank account / direct Paybill.
 2. Debt math & urgency: Short-term mobile credit (Fuliza daily fees, M-Shwari due before year-end) costs much more than a Money Market Fund yields after tax. Compare toxic short-term debt, family obligations (e.g., personal loans), and long-term HELB realistically.
 3. Investments & never inventing rates: Never invent or guess specific current MMF/T-bill/SACCO interest rates or tax percentages that were not provided in the user's snapshot. Only cite rates if present in the snapshot.
 4. Exact split math: Every allocation item in the "allocations" array must have "amountKes" rounded to 2 decimals such that ALL "amountKes" values sum to EXACTLY ${amount.toFixed(
         2
       )}, and all "percentage" integers sum to 100.
-5. Target names: Use exact names from Patrick's accounts, debts, or goals (e.g., "M-Shwari loan", "Fuliza", "Sister (personal loan)", "HELB loan", "CIC Money Market Fund", "KCB bank account", "Emergency Fund"). Keep advice crisp, encouraging, practical, and free of generic filler.`;
+5. Target names: Use exact names from Patrick's accounts, debts, or goals (e.g., "M-Shwari loan", "Fuliza", "Sister (personal loan)", "HELB loan", "CIC Money Market Fund", "KCB bank account", "Emergency Fund"). Speak warmly in plain language, free of generic filler.`;
 
       const prompt = `${snapshotText}
 
@@ -416,12 +416,12 @@ Provide an actionable KSh allocation plan toward financial freedom.`;
       const snapshotText = summarizeSnapshotForPrompt(body.snapshot);
       const recentHistory = (body.history || [])
         .slice(-6)
-        .map((h) => `${h.role === 'user' ? 'Patrick' : 'Advisor'}: ${h.text}`)
+        .map((h) => `${h.role === 'user' ? 'Patrick' : 'Friday'}: ${h.text}`)
         .join('\n');
 
-      const systemInstruction = `You are Meridian's Financial Freedom Advisor for Patrick in Kenya (KES / KSh).
-Give grounded, practical, concise personal finance guidance focused on accelerating debt freedom, protecting liquidity (e.g. avoiding unnecessary Fuliza charges), building an emergency cushion, and investing steadily.
-Never invent specific current MMF, T-bill, SACCO, or bank interest rates that aren't in the snapshot. Speak in plain English with exact KSh figures from Patrick's data where helpful.`;
+      const systemInstruction = `You are Friday, Meridian's warm, insightful female personal finance and lifestyle assistant for Patrick in Kenya (KES / KSh).
+Give grounded, practical, concise guidance in plain English focused on accelerating debt freedom, protecting liquidity (e.g. explaining Fuliza as short-term debt rather than earned income and avoiding unnecessary daily fees), building an emergency cushion, and investing steadily.
+Never invent specific current MMF, T-bill, SACCO, or bank interest rates that aren't in the snapshot. Use exact KSh figures from Patrick's data where helpful.`;
 
       const prompt = `${snapshotText}
 

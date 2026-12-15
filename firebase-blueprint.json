@@ -40,6 +40,8 @@
         "lockOnBackground": { "type": "boolean" },
         "fulizaDec10Applied": { "type": "boolean" },
         "investmentStepperSteps": { "type": "array" },
+        "fridayAutoBudgetEnabled": { "type": "boolean" },
+        "fridayAutoInsightsEnabled": { "type": "boolean" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "theme", "privacyMasked", "updatedAt"]
@@ -104,6 +106,10 @@
         "toAccountId": { "type": "string", "maxLength": 128 },
         "toDebtId": { "type": "string", "maxLength": 128 },
         "fundedByDebtId": { "type": "string", "maxLength": 128 },
+        "fromReceivableId": { "type": "string", "maxLength": 128 },
+        "borrowedDebtId": { "type": "string", "maxLength": 128 },
+        "excludeFromIncome": { "type": "boolean" },
+        "skipAutoFulizaSweep": { "type": "boolean" },
         "autoFulizaRepaid": { "type": "number" },
         "autoFulizaDebtId": { "type": "string", "maxLength": 128 },
         "categoryId": { "type": "string", "maxLength": 128 },
@@ -133,6 +139,9 @@
         "dailyAmount": { "type": "number" },
         "workdaysCount": { "type": "number" },
         "label": { "type": "string", "maxLength": 100 },
+        "autoAdjustedByFriday": { "type": "boolean" },
+        "previousPlannedAmount": { "type": "number" },
+        "fridayAdjustmentReason": { "type": "string", "maxLength": 200 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "categoryId", "cycleId", "plannedAmount", "cadence", "updatedAt"]

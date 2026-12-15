@@ -32,7 +32,7 @@ const NAV_ITEMS: {
   { id: 'investments', label: 'Investments', icon: TrendingUp },
   { id: 'goals', label: 'Goals', icon: Target },
   { id: 'tax', label: 'Tax & SHA', icon: ShieldCheck },
-  { id: 'advisor', label: 'Freedom AI', icon: Sparkles },
+  { id: 'advisor', label: 'Friday AI', icon: Sparkles },
 ];
 
 export function Sidebar() {

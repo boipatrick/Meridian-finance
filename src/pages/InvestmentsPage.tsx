@@ -1,14 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowRightLeft,
-  BookmarkPlus,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Columns3,
+  ArrowDownRight,
+  ArrowUpRight,
+  Banknote,
+  ChevronRight,
+  Globe,
   Landmark,
   Layers,
-  AlertTriangle,
+  Pencil,
   Plus,
   ShieldCheck,
   Trash2,
@@ -17,51 +16,235 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import {
-  ResearchNotesSection,
-  WatchlistSection,
-} from '../components/investments/WatchlistAndNotes';
-import {
-  ASSET_CLASS_META,
-  createDefaultQuestions,
-  EXPLORE_OPTION_LIST,
-  isDateOlderThanDays,
-} from '../data/investmentOptions';
 import { useFinance } from '../context/FinanceContext';
-import { AssetClass, Holding, WatchlistItem } from '../types/finance';
+import { AssetClass, Holding } from '../types/finance';
 import { formatDisplayDate, maskCurrency } from '../utils/calculations';
 
 const ASSET_CLASSES: AssetClass[] = [
+  'NSE Stocks',
   'Money Market Fund',
   'Treasury Bills & Bonds',
-  'SACCO',
   'Unit Trust',
-  'NSE Stocks',
+  'SACCO',
   'Pension Scheme',
 ];
 
-const GETTING_STARTED_STEPS = [
-  { id: 'step-1', number: 1, title: 'Choose a licensed provider' },
-  { id: 'step-2', number: 2, title: 'Compare fees and minimums' },
-  { id: 'step-3', number: 3, title: 'Open the account' },
-  { id: 'step-4', number: 4, title: 'Make your first deposit' },
+type AllocationBucket =
+  | 'Kenyan Stocks'
+  | 'International Stocks'
+  | 'International ETFs'
+  | 'MMF & Bonds'
+  | 'SACCO & Pension'
+  | 'Cash';
+
+const BUCKET_COLORS: Record<AllocationBucket, string> = {
+  'Kenyan Stocks': '#5B3DF5',
+  'International Stocks': '#7C3AED',
+  'International ETFs': '#16A34A',
+  'MMF & Bonds': '#0EA5E9',
+  'SACCO & Pension': '#D97706',
+  Cash: '#64748B',
+};
+
+const TIMEFRAMES = ['1D', '1W', '1M', '3M', 'YTD', '1Y', 'ALL'] as const;
+type Timeframe = (typeof TIMEFRAMES)[number];
+
+const TIMEFRAME_LABELS: Record<Timeframe, string> = {
+  '1D': '1 Day Gain',
+  '1W': '1 Week Gain',
+  '1M': '1 Month Gain',
+  '3M': '3 Month Gain',
+  YTD: 'YTD Gain',
+  '1Y': '1 Year Gain',
+  ALL: 'All Time Gain',
+};
+
+interface DisplayRow {
+  id: string;
+  name: string;
+  ticker: string;
+  subtitle: string;
+  market: 'Kenya' | 'International';
+  bucket: AllocationBucket;
+  assetClass: AssetClass;
+  provider: string;
+  shares: number;
+  unitPrice: number;
+  costBasis: number;
+  currentValue: number;
+  changePct: number;
+  iconBg: string;
+  iconLabel: string;
+  isPlaceholder: boolean;
+  sourceHolding?: Holding;
+}
+
+const KENYA_AND_INTERNATIONAL_PLACEHOLDERS: Omit<DisplayRow, 'isPlaceholder'>[] = [
+  {
+    id: 'ph-scom',
+    name: 'Safaricom PLC',
+    ticker: 'SCOM',
+    subtitle: 'SCOM · NSE Kenya',
+    market: 'Kenya',
+    bucket: 'Kenyan Stocks',
+    assetClass: 'NSE Stocks',
+    provider: 'Nairobi Securities Exchange',
+    shares: 12000,
+    unitPrice: 18.5,
+    costBasis: 207600,
+    currentValue: 222000,
+    changePct: 6.94,
+    iconBg: '#16A34A',
+    iconLabel: 'SF',
+  },
+  {
+    id: 'ph-eqty',
+    name: 'Equity Group Holdings',
+    ticker: 'EQTY',
+    subtitle: 'EQTY · NSE Kenya',
+    market: 'Kenya',
+    bucket: 'Kenyan Stocks',
+    assetClass: 'NSE Stocks',
+    provider: 'Nairobi Securities Exchange',
+    shares: 5000,
+    unitPrice: 47.0,
+    costBasis: 222500,
+    currentValue: 235000,
+    changePct: 5.62,
+    iconBg: '#0EA5E9',
+    iconLabel: 'EQ',
+  },
+  {
+    id: 'ph-aapl',
+    name: 'Apple Inc.',
+    ticker: 'AAPL',
+    subtitle: 'AAPL · NASDAQ',
+    market: 'International',
+    bucket: 'International Stocks',
+    assetClass: 'Unit Trust',
+    provider: 'NASDAQ Global',
+    shares: 12,
+    unitPrice: 28250,
+    costBasis: 321600,
+    currentValue: 339000,
+    changePct: 5.41,
+    iconBg: '#14151F',
+    iconLabel: 'AA',
+  },
+  {
+    id: 'ph-nvda',
+    name: 'NVIDIA Corp.',
+    ticker: 'NVDA',
+    subtitle: 'NVDA · NASDAQ',
+    market: 'International',
+    bucket: 'International Stocks',
+    assetClass: 'Unit Trust',
+    provider: 'NASDAQ Global',
+    shares: 18,
+    unitPrice: 16333.33,
+    costBasis: 267540,
+    currentValue: 294000,
+    changePct: 9.89,
+    iconBg: '#5B3DF5',
+    iconLabel: 'NV',
+  },
+  {
+    id: 'ph-voo',
+    name: 'Vanguard S&P 500 ETF',
+    ticker: 'VOO',
+    subtitle: 'VOO · US ETF',
+    market: 'International',
+    bucket: 'International ETFs',
+    assetClass: 'Unit Trust',
+    provider: 'Vanguard',
+    shares: 9,
+    unitPrice: 66420,
+    costBasis: 573466,
+    currentValue: 597780,
+    changePct: 4.24,
+    iconBg: '#7C3AED',
+    iconLabel: 'V',
+  },
+  {
+    id: 'ph-cic',
+    name: 'CIC Money Market Fund',
+    ticker: 'CIC-MMF',
+    subtitle: 'CIC-MMF · Kenya MMF',
+    market: 'Kenya',
+    bucket: 'MMF & Bonds',
+    assetClass: 'Money Market Fund',
+    provider: 'CIC Asset Management',
+    shares: 2850,
+    unitPrice: 100.0,
+    costBasis: 256295,
+    currentValue: 285000,
+    changePct: 11.2,
+    iconBg: '#0284C7',
+    iconLabel: 'MM',
+  },
+  {
+    id: 'ph-ifb',
+    name: 'CBK Infrastructure Bond',
+    ticker: 'IFB1',
+    subtitle: 'IFB1/2024 · Kenya T-Bond',
+    market: 'Kenya',
+    bucket: 'MMF & Bonds',
+    assetClass: 'Treasury Bills & Bonds',
+    provider: 'Central Bank of Kenya',
+    shares: 150,
+    unitPrice: 1014.8,
+    costBasis: 133410,
+    currentValue: 152220,
+    changePct: 14.1,
+    iconBg: '#D97706',
+    iconLabel: 'CBK',
+  },
 ];
 
-const SECTION_NAV = [
-  { id: 'inv-overview', label: 'Overview' },
-  { id: 'inv-holdings', label: 'Holdings' },
-  { id: 'inv-explore', label: 'Explore' },
-  { id: 'inv-watchlist', label: 'Watchlist' },
-  { id: 'inv-notes', label: 'Notes' },
-];
+const PLACEHOLDER_CASH_KES = 136576.6;
+
+function mapHoldingToBucket(h: Holding): AllocationBucket {
+  const providerLower = (h.provider || '').toLowerCase();
+  const nameLower = h.name.toLowerCase();
+  const isIntl =
+    providerLower.includes('nasdaq') ||
+    providerLower.includes('nyse') ||
+    providerLower.includes('vanguard') ||
+    providerLower.includes('ishares') ||
+    providerLower.includes('global') ||
+    nameLower.includes('etf') ||
+    nameLower.includes('s&p');
+
+  if (h.assetClass === 'Unit Trust' && (nameLower.includes('etf') || providerLower.includes('vanguard') || providerLower.includes('ishares'))) {
+    return 'International ETFs';
+  }
+  if (h.assetClass === 'Unit Trust' && isIntl) {
+    return 'International Stocks';
+  }
+  if (h.assetClass === 'NSE Stocks') {
+    return isIntl ? 'International Stocks' : 'Kenyan Stocks';
+  }
+  if (h.assetClass === 'Money Market Fund' || h.assetClass === 'Treasury Bills & Bonds' || h.assetClass === 'Unit Trust') {
+    return 'MMF & Bonds';
+  }
+  return 'SACCO & Pension';
+}
 
 function AssetClassIcon({
   assetClass,
-  className = 'w-6 h-6',
+  isInternational,
+  className = 'w-4 h-4',
 }: {
-  assetClass: AssetClass;
+  assetClass: AssetClass | 'Cash';
+  isInternational?: boolean;
   className?: string;
 }) {
+  if (assetClass === 'Cash') {
+    return <Banknote className={className} aria-hidden="true" />;
+  }
+  if (isInternational) {
+    return <Globe className={className} aria-hidden="true" />;
+  }
   switch (assetClass) {
     case 'Money Market Fund':
       return <Wallet className={className} aria-hidden="true" />;
@@ -78,40 +261,172 @@ function AssetClassIcon({
   }
 }
 
-function DotMeter({
-  label,
-  score,
-  ratingWord,
+interface PortfolioPoint {
+  dateLabel: string;
+  value: number;
+}
+
+function buildPlaceholderSeries(endValue: number, timeframe: Timeframe): PortfolioPoint[] {
+  const scales: Record<Timeframe, { labels: string[]; factors: number[] }> = {
+    '1D': {
+      labels: ['09:00', '10:30', '12:00', '13:30', '15:00', '16:30', 'Now'],
+      factors: [0.994, 0.996, 0.995, 0.998, 0.997, 0.999, 1.0],
+    },
+    '1W': {
+      labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Today'],
+      factors: [0.982, 0.985, 0.984, 0.99, 0.993, 0.996, 1.0],
+    },
+    '1M': {
+      labels: ['Wk 1', 'Wk 1.5', 'Wk 2', 'Wk 2.5', 'Wk 3', 'Wk 3.5', 'Today'],
+      factors: [0.964, 0.971, 0.968, 0.979, 0.985, 0.991, 1.0],
+    },
+    '3M': {
+      labels: ['M-3', 'M-2.5', 'M-2', 'M-1.5', 'M-1', 'M-0.5', 'Today'],
+      factors: [0.942, 0.953, 0.949, 0.968, 0.977, 0.989, 1.0],
+    },
+    YTD: {
+      labels: ['Jan', 'Mar', 'May', 'Jul', 'Sep', 'Nov', 'Dec'],
+      factors: [0.918, 0.935, 0.947, 0.962, 0.958, 0.986, 1.0],
+    },
+    '1Y': {
+      labels: ['Q1', 'Q1+', 'Q2', 'Q2+', 'Q3', 'Q4', 'Now'],
+      factors: [0.905, 0.922, 0.94, 0.954, 0.967, 0.984, 1.0],
+    },
+    ALL: {
+      labels: [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+      ],
+      factors: [0.865, 0.878, 0.892, 0.888, 0.914, 0.931, 0.926, 0.948, 0.963, 0.974, 0.988, 1.0],
+    },
+  };
+
+  const spec = scales[timeframe];
+  return spec.labels.map((dateLabel, i) => ({
+    dateLabel,
+    value: Math.round(endValue * spec.factors[i] * 100) / 100,
+  }));
+}
+
+function PortfolioGrowthChart({
+  points,
+  isPositive,
+  isMasked,
 }: {
-  label: string;
-  score: 1 | 2 | 3 | 4 | 5;
-  ratingWord: string;
+  points: PortfolioPoint[];
+  isPositive: boolean;
+  isMasked: boolean;
 }) {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const strokeColor = isPositive ? '#16A34A' : '#E2552E';
+
+  if (points.length === 0) {
+    return (
+      <div className="h-[148px] flex items-center justify-center text-xs text-[#6A6C7A] dark:text-[#A0A3B5]">
+        No chart points available
+      </div>
+    );
+  }
+
+  const width = 460;
+  const height = 138;
+  const padX = 8;
+  const padY = 14;
+
+  const vals = points.map((p) => p.value);
+  const minVal = Math.min(...vals);
+  const maxVal = Math.max(...vals);
+  const range = maxVal - minVal || Math.max(maxVal * 0.08, 1);
+
+  const coords = points.map((pt, idx) => {
+    const x =
+      points.length === 1
+        ? width / 2
+        : padX + (idx / (points.length - 1)) * (width - padX * 2);
+    const y =
+      maxVal === minVal
+        ? height * 0.55
+        : height - padY - ((pt.value - minVal) / range) * (height - padY * 2);
+    return { x, y, ...pt };
+  });
+
+  const linePath = coords.reduce((acc, pt, idx) => {
+    if (idx === 0) return `M ${pt.x} ${pt.y}`;
+    return `${acc} L ${pt.x} ${pt.y}`;
+  }, '');
+
+  const areaPath = `${linePath} L ${coords[coords.length - 1].x} ${height} L ${coords[0].x} ${height} Z`;
+  const active = hoveredIdx !== null ? coords[hoveredIdx] : coords[coords.length - 1];
+
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-[13px] font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
-        {label}
-      </span>
-      <div className="flex items-center gap-2.5">
-        <div
-          className="flex items-center gap-1"
-          aria-label={`${label}: ${ratingWord} (${score} out of 5)`}
-        >
-          {[1, 2, 3, 4, 5].map((n) => (
-            <span
-              key={n}
-              className={`w-2.5 h-2.5 rounded-full ${
-                n <= score
-                  ? 'bg-[#5B3DF5] dark:bg-[#D6F53C]'
-                  : 'bg-[#D9E6DC] dark:bg-[#2C2E3E]'
-              }`}
-            />
-          ))}
-        </div>
-        <span className="text-[13px] font-bold text-[#14151F] dark:text-[#F4F4F8] min-w-[54px] text-right">
-          {ratingWord}
+    <div className="space-y-1">
+      <div className="flex items-center justify-between text-[11px] text-[#6A6C7A] dark:text-[#A0A3B5] min-h-[18px]">
+        <span>{active.dateLabel}</span>
+        <span className="font-bold tabular-nums text-[#14151F] dark:text-[#F4F4F8]">
+          {maskCurrency(active.value, isMasked)}
         </span>
       </div>
+
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="w-full h-[138px] overflow-visible"
+        role="img"
+        aria-label="Portfolio value trend chart"
+      >
+        <defs>
+          <linearGradient id="portfolioAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={strokeColor} stopOpacity="0.26" />
+            <stop offset="100%" stopColor={strokeColor} stopOpacity="0.01" />
+          </linearGradient>
+        </defs>
+
+        <path d={areaPath} fill="url(#portfolioAreaGrad)" />
+        <path
+          d={linePath}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        {coords.map((pt, idx) => {
+          const isHovered = hoveredIdx === idx;
+          return (
+            <g key={`${pt.dateLabel}-${idx}`}>
+              {isHovered && (
+                <circle
+                  cx={pt.x}
+                  cy={pt.y}
+                  r={4.5}
+                  fill={strokeColor}
+                  stroke="#FFFFFF"
+                  strokeWidth={2}
+                />
+              )}
+              <circle
+                cx={pt.x}
+                cy={pt.y}
+                r={14}
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHoveredIdx(idx)}
+                onMouseLeave={() => setHoveredIdx(null)}
+              />
+            </g>
+          );
+        })}
+      </svg>
     </div>
   );
 }
@@ -123,120 +438,258 @@ export function InvestmentsPage() {
     addHolding,
     updateHolding,
     deleteHolding,
-    addWatchlistItem,
-    updateWatchlistItem,
-    deleteWatchlistItem,
-    addResearchNote,
-    updateResearchNote,
-    deleteResearchNote,
-    toggleInvestmentStepperStep,
-    updateSettings,
   } = useFinance();
 
   const isMasked = state.settings.privacyMasked;
-  const cicAccount = state.accounts.find((a) => a.id === 'acc-cic');
 
-  // Section Navigation active state
-  const [activeNav, setActiveNav] = useState('inv-overview');
+  const [timeframe, setTimeframe] = useState<Timeframe>('ALL');
+  const [showAllHoldings, setShowAllHoldings] = useState(false);
 
-  // Explore states
-  const [expandedExplore, setExpandedExplore] = useState<Record<string, boolean>>({});
-  const [compareSelection, setCompareSelection] = useState<AssetClass[]>([]);
-  const [compareMessage, setCompareMessage] = useState('');
-
-  // Holding Modal states (rates & dates always start blank — never auto-filled)
+  // Modal state for adding / editing holdings
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Holding | null>(null);
   const [name, setName] = useState('');
   const [provider, setProvider] = useState('');
   const [ticker, setTicker] = useState('');
-  const [assetClass, setAssetClass] = useState<AssetClass>('Money Market Fund');
+  const [assetClass, setAssetClass] = useState<AssetClass>('NSE Stocks');
   const [units, setUnits] = useState('1');
   const [costBasis, setCostBasis] = useState('');
   const [currentValue, setCurrentValue] = useState('');
   const [currentRate, setCurrentRate] = useState('');
-  const [rateSource, setRateSource] = useState('');
-  const [rateDate, setRateDate] = useState('');
 
-  const scrollToSection = (id: string) => {
-    setActiveNav(id);
-    const el = document.getElementById(id);
-    if (!el) return;
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    el.scrollIntoView({
-      behavior: prefersReduced ? 'auto' : 'smooth',
-      block: 'start',
+  // Determine whether showing user's real holdings or Kenya + International placeholders
+  const hasRealHoldings = state.holdings.length > 0;
+
+  const investmentAccounts = useMemo(
+    () =>
+      state.accounts.filter((a) =>
+        ['investment', 'sacco', 'pension', 'chama'].includes(a.type)
+      ),
+    [state.accounts]
+  );
+
+  const realCashTotal = useMemo(
+    () => investmentAccounts.reduce((s, a) => s + Math.max(0, a.balance), 0),
+    [investmentAccounts]
+  );
+
+  const activeCashTotal = hasRealHoldings
+    ? realCashTotal
+    : realCashTotal > 0
+    ? realCashTotal
+    : PLACEHOLDER_CASH_KES;
+
+  const displayRows: DisplayRow[] = useMemo(() => {
+    if (!hasRealHoldings) {
+      return KENYA_AND_INTERNATIONAL_PLACEHOLDERS.map((p) => ({
+        ...p,
+        isPlaceholder: true,
+      }));
+    }
+
+    return state.holdings.map((h) => {
+      const shares = h.units > 0 ? h.units : 1;
+      const unitPrice = shares > 0 ? h.currentValue / shares : h.currentValue;
+      const gain = h.currentValue - h.costBasis;
+      const changePct = h.costBasis > 0 ? (gain / h.costBasis) * 100 : 0;
+      const bucket = mapHoldingToBucket(h);
+      const isInternational =
+        bucket === 'International Stocks' || bucket === 'International ETFs';
+
+      return {
+        id: h.id,
+        name: h.name,
+        ticker: h.ticker,
+        subtitle: `${h.ticker} · ${h.provider || h.assetClass}`,
+        market: isInternational ? 'International' : 'Kenya',
+        bucket,
+        assetClass: h.assetClass,
+        provider: h.provider || '',
+        shares,
+        unitPrice,
+        costBasis: h.costBasis,
+        currentValue: h.currentValue,
+        changePct,
+        iconBg: BUCKET_COLORS[bucket],
+        iconLabel: h.ticker.slice(0, 3).toUpperCase(),
+        isPlaceholder: false,
+        sourceHolding: h,
+      };
     });
-  };
+  }, [hasRealHoldings, state.holdings]);
 
-  // Hero & Stat totals
-  const totalHoldingsValue = state.holdings.reduce((s, h) => s + h.currentValue, 0);
-  const totalHoldingsCost = state.holdings.reduce((s, h) => s + h.costBasis, 0);
+  const totalHoldingsValue = useMemo(
+    () => displayRows.reduce((sum, r) => sum + r.currentValue, 0),
+    [displayRows]
+  );
+  const totalHoldingsCost = useMemo(
+    () => displayRows.reduce((sum, r) => sum + r.costBasis, 0),
+    [displayRows]
+  );
 
-  const lastRateCheckedDate = useMemo(() => {
-    const dates: string[] = [];
-    state.holdings.forEach((h) => {
-      if (h.rateDate) dates.push(h.rateDate);
-    });
-    state.watchlist.forEach((w) => {
-      if (w.dateChecked) dates.push(w.dateChecked);
-    });
-    if (dates.length === 0) return null;
-    return dates.sort((a, b) => b.localeCompare(a))[0];
-  }, [state.holdings, state.watchlist]);
+  const totalPortfolioValue =
+    Math.round((totalHoldingsValue + activeCashTotal) * 100) / 100;
 
-  // Donut allocation grouped by AssetClass
+  const totalGain = Math.round((totalHoldingsValue - totalHoldingsCost) * 100) / 100;
+  const totalGainPct =
+    totalHoldingsCost > 0 ? (totalGain / totalHoldingsCost) * 100 : 0;
+
+  // Portfolio growth line series
+  const growthPoints = useMemo<PortfolioPoint[]>(() => {
+    if (!hasRealHoldings) {
+      return buildPlaceholderSeries(totalPortfolioValue, timeframe);
+    }
+
+    const invAccountIds = new Set(investmentAccounts.map((a) => a.id));
+    const now = new Date();
+    const daysBackMap: Record<Timeframe, number> = {
+      '1D': 1,
+      '1W': 7,
+      '1M': 30,
+      '3M': 90,
+      YTD: Math.max(
+        1,
+        Math.ceil(
+          (now.getTime() - new Date(now.getFullYear(), 0, 1).getTime()) /
+            (1000 * 60 * 60 * 24)
+        )
+      ),
+      '1Y': 365,
+      ALL: 3650,
+    };
+
+    const cutoffMs = now.getTime() - daysBackMap[timeframe] * 24 * 60 * 60 * 1000;
+    const invTxs = state.transactions
+      .filter(
+        (t) =>
+          t.type === 'transfer' &&
+          (invAccountIds.has(t.accountId) ||
+            (t.toAccountId && invAccountIds.has(t.toAccountId)))
+      )
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    const pts: PortfolioPoint[] = [];
+    if (invTxs.length > 0) {
+      let running = 0;
+      invTxs.forEach((tx) => {
+        const delta =
+          tx.toAccountId && invAccountIds.has(tx.toAccountId)
+            ? tx.amount
+            : -tx.amount;
+        running = Math.max(0, running + delta);
+        const txMs = new Date(`${tx.date}T00:00:00`).getTime();
+        if (txMs >= cutoffMs || timeframe === 'ALL') {
+          pts.push({
+            dateLabel: formatDisplayDate(tx.date),
+            value: Math.round(running * 100) / 100,
+          });
+        }
+      });
+    }
+
+    if (pts.length === 0) {
+      const startVal = Math.max(
+        0,
+        Math.round((totalHoldingsCost + activeCashTotal) * 100) / 100
+      );
+      pts.push({ dateLabel: 'Invested', value: startVal });
+      if (timeframe !== '1D') {
+        pts.push({
+          dateLabel: 'Mid-period',
+          value: Math.round(((startVal + totalPortfolioValue) / 2) * 100) / 100,
+        });
+      }
+      pts.push({ dateLabel: 'Today', value: totalPortfolioValue });
+    } else if (pts[pts.length - 1].value !== totalPortfolioValue) {
+      pts.push({ dateLabel: 'Today', value: totalPortfolioValue });
+    }
+
+    return pts;
+  }, [
+    hasRealHoldings,
+    investmentAccounts,
+    state.transactions,
+    timeframe,
+    totalPortfolioValue,
+    totalHoldingsCost,
+    activeCashTotal,
+  ]);
+
+  // Period delta shown on card 1 when switching timeframe
+  const displayedGain = useMemo(() => {
+    if (!hasRealHoldings && timeframe !== 'ALL' && growthPoints.length >= 2) {
+      const start = growthPoints[0].value;
+      const end = growthPoints[growthPoints.length - 1].value;
+      const diff = Math.round((end - start) * 100) / 100;
+      const pct = start > 0 ? (diff / start) * 100 : 0;
+      return { amount: diff, pct };
+    }
+    return { amount: totalGain, pct: totalGainPct };
+  }, [hasRealHoldings, timeframe, growthPoints, totalGain, totalGainPct]);
+
+  // Asset Allocation Donut slices
   const allocationSlices = useMemo(() => {
-    const totalsByClass = new Map<AssetClass, number>();
-    state.holdings.forEach((h) => {
-      totalsByClass.set(
-        h.assetClass,
-        (totalsByClass.get(h.assetClass) || 0) + Math.max(h.currentValue, 0)
+    const bucketTotals = new Map<AllocationBucket, number>();
+
+    displayRows.forEach((row) => {
+      bucketTotals.set(
+        row.bucket,
+        (bucketTotals.get(row.bucket) || 0) + Math.max(row.currentValue, 0)
       );
     });
-    const grandTotal = Array.from(totalsByClass.values()).reduce((a, b) => a + b, 0);
+    if (activeCashTotal > 0) {
+      bucketTotals.set('Cash', activeCashTotal);
+    }
+
+    const grandTotal = Array.from(bucketTotals.values()).reduce((a, b) => a + b, 0);
     if (grandTotal <= 0) return [];
-    const radius = 56;
+
+    const radius = 62;
     const circumference = 2 * Math.PI * radius;
     let runningOffset = 0;
 
-    return Array.from(totalsByClass.entries()).map(([ac, val]) => {
-      const length = (val / grandTotal) * circumference;
-      const offset = -runningOffset;
-      runningOffset += length;
-      return {
-        assetClass: ac,
-        value: val,
-        pct: (val / grandTotal) * 100,
-        color: ASSET_CLASS_META[ac].topBgColor,
-        length,
-        offset,
-        circumference,
-      };
-    });
-  }, [state.holdings]);
+    return Array.from(bucketTotals.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([bucket, value]) => {
+        const length = (value / grandTotal) * circumference;
+        const offset = -runningOffset;
+        runningOffset += length;
+        return {
+          label: bucket,
+          value,
+          pct: (value / grandTotal) * 100,
+          color: BUCKET_COLORS[bucket],
+          length,
+          offset,
+          circumference,
+        };
+      });
+  }, [displayRows, activeCashTotal]);
 
-  // Stepper visibility & current step
-  const completedStepIds = state.settings.investmentStepperSteps || [];
-  const showStepper = (cicAccount?.balance ?? 0) <= 0 && state.holdings.length === 0;
-  const currentStepId =
-    GETTING_STARTED_STEPS.find((s) => !completedStepIds.includes(s.id))?.id || null;
+  const visibleRows = showAllHoldings ? displayRows : displayRows.slice(0, 5);
+  const hasMoreRows = displayRows.length > 5;
 
-  // Open Holding modal helpers
-  const openNewHolding = (presetClass: AssetClass = 'Money Market Fund', presetProvider = '') => {
+  const openNewHolding = (preset?: DisplayRow) => {
     setEditing(null);
-    setName('');
-    setProvider(presetProvider);
-    setTicker('');
-    setAssetClass(presetClass);
-    setUnits('1');
-    setCostBasis('');
-    setCurrentValue('');
-    setCurrentRate('');
-    setRateSource('');
-    setRateDate('');
+    if (preset) {
+      setName(preset.name);
+      setProvider(preset.provider);
+      setTicker(preset.ticker);
+      setAssetClass(preset.assetClass);
+      setUnits(String(preset.shares));
+      setCostBasis(String(preset.costBasis));
+      setCurrentValue(String(preset.currentValue));
+      setCurrentRate('');
+    } else {
+      setName('');
+      setProvider('');
+      setTicker('');
+      setAssetClass('NSE Stocks');
+      setUnits('1');
+      setCostBasis('');
+      setCurrentValue('');
+      setCurrentRate('');
+    }
     setModalOpen(true);
   };
 
@@ -250,8 +703,6 @@ export function InvestmentsPage() {
     setCostBasis(String(h.costBasis));
     setCurrentValue(String(h.currentValue));
     setCurrentRate(h.currentRate !== undefined ? String(h.currentRate) : '');
-    setRateSource(h.rateSource || '');
-    setRateDate(h.rateDate || '');
     setModalOpen(true);
   };
 
@@ -271,8 +722,6 @@ export function InvestmentsPage() {
       costBasis: Math.round(cost * 100) / 100,
       currentValue: Math.round(val * 100) / 100,
       currentRate: !Number.isNaN(rateNum) && rateNum > 0 ? rateNum : undefined,
-      rateSource: rateSource.trim() || undefined,
-      rateDate: rateDate || undefined,
     };
 
     if (editing) {
@@ -283,767 +732,409 @@ export function InvestmentsPage() {
     setModalOpen(false);
   };
 
-  const handleAddToWatchlist = (ac: AssetClass) => {
-    addWatchlistItem({
-      assetClass: ac,
-      providerName: '',
-      status: 'Researching',
-      questions: createDefaultQuestions(),
-    });
-    scrollToSection('inv-watchlist');
-  };
-
-  const handleRecordFromWatchlist = (item: WatchlistItem) => {
-    setEditing(null);
-    setName('');
-    setProvider(item.providerName);
-    setTicker('');
-    setAssetClass(item.assetClass);
-    setUnits('1');
-    setCostBasis('');
-    setCurrentValue('');
-    setCurrentRate(item.rate !== undefined ? String(item.rate) : '');
-    setRateSource(item.source || '');
-    setRateDate(item.dateChecked || '');
-    setModalOpen(true);
-  };
-
-  const toggleCompareOption = (ac: AssetClass) => {
-    setCompareMessage('');
-    setCompareSelection((prev) => {
-      if (prev.includes(ac)) {
-        return prev.filter((item) => item !== ac);
-      }
-      if (prev.length >= 3) {
-        setCompareMessage('You can compare up to 3 options at a time.');
-        return prev;
-      }
-      return [...prev, ac];
-    });
-  };
-
   return (
-    <div className="space-y-8 pb-6">
-      {/* Section Navigation */}
-      <nav
-        aria-label="Investments sections"
-        className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1"
-      >
-        {SECTION_NAV.map((item) => {
-          const isActive = activeNav === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => scrollToSection(item.id)}
-              className={`px-4 min-h-[44px] rounded-full text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                isActive
-                  ? 'bg-[#5B3DF5] text-white'
-                  : 'bg-white dark:bg-[#1D1F2B] text-[#14151F] dark:text-[#F4F4F8] border border-[#D9E6DC] dark:border-[#2C2E3E] hover:border-[#5B3DF5]'
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* 1. HERO CARD + THREE STAT CARDS */}
-      <section id="inv-overview" className="scroll-mt-6 space-y-5">
-        <div className="rounded-[24px] bg-gradient-to-br from-[#5B3DF5] via-[#5133E6] to-[#3B21C4] text-white p-6 sm:p-8 shadow-sm">
-          <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_0.8fr] gap-8 items-center">
-            {/* Left Content */}
-            <div>
-              <p className="text-[13px] font-semibold uppercase tracking-wider text-white/85">
-                Primary investment account
-              </p>
-              <h2 className="mt-1.5 text-2xl sm:text-3xl font-extrabold tracking-tight">
-                {cicAccount?.name || 'CIC Money Market Fund'}
-              </h2>
-              <p className="mt-3 text-3xl sm:text-4xl font-extrabold tabular-nums">
-                {maskCurrency(cicAccount?.balance ?? 0, isMasked)}
-              </p>
-              <p className="mt-2.5 text-sm text-white/90">
-                Transfer from M-Pesa or KCB. Transfers are not counted as expenses.
-              </p>
-
-              <div className="mt-6 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => openAddTransaction('transfer')}
-                  className="inline-flex items-center justify-center gap-2 px-6 min-h-[44px] rounded-full bg-[#D6F53C] text-[#14151F] text-sm font-bold hover:brightness-95 transition-all cursor-pointer"
-                >
-                  <ArrowRightLeft className="w-4 h-4" aria-hidden="true" />
-                  Add your first deposit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openNewHolding('Money Market Fund', 'CIC Asset Management')}
-                  className="inline-flex items-center justify-center gap-2 px-5 min-h-[44px] rounded-full bg-white/15 hover:bg-white/25 text-white text-sm font-semibold transition-colors cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" aria-hidden="true" />
-                  Record holding
-                </button>
-              </div>
-            </div>
-
-            {/* Right Donut Allocation Ring */}
-            <div className="flex flex-col items-center justify-center gap-4">
-              <div className="relative w-[156px] h-[156px] flex items-center justify-center">
-                <svg viewBox="0 0 148 148" className="w-full h-full -rotate-90" role="img" aria-label="Investment allocation ring">
-                  {allocationSlices.length === 0 ? (
-                    <circle
-                      cx="74"
-                      cy="74"
-                      r="56"
-                      fill="none"
-                      stroke="rgba(255,255,255,0.42)"
-                      strokeWidth="14"
-                      strokeDasharray="7 7"
-                    />
-                  ) : (
-                    <>
-                      <circle
-                        cx="74"
-                        cy="74"
-                        r="56"
-                        fill="none"
-                        stroke="rgba(255,255,255,0.16)"
-                        strokeWidth="14"
-                      />
-                      {allocationSlices.map((slice) => (
-                        <circle
-                          key={slice.assetClass}
-                          cx="74"
-                          cy="74"
-                          r="56"
-                          fill="none"
-                          stroke={slice.color}
-                          strokeWidth="14"
-                          strokeDasharray={`${slice.length} ${slice.circumference}`}
-                          strokeDashoffset={slice.offset}
-                        >
-                          <title>
-                            {slice.assetClass}: {maskCurrency(slice.value, isMasked)} (
-                            {slice.pct.toFixed(1)}%)
-                          </title>
-                        </circle>
-                      ))}
-                    </>
-                  )}
-                </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center px-5 text-center pointer-events-none">
-                  {allocationSlices.length === 0 ? (
-                    <span className="text-[13px] font-semibold text-white/90 leading-snug">
-                      Nothing invested yet
-                    </span>
-                  ) : (
-                    <>
-                      <span className="text-[13px] font-medium text-white/80">
-                        Holdings
-                      </span>
-                      <span className="text-sm font-extrabold text-white tabular-nums mt-0.5">
-                        {maskCurrency(totalHoldingsValue, isMasked)}
-                      </span>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {allocationSlices.length > 0 && (
-                <div className="flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[13px] text-white/90">
-                  {allocationSlices.map((slice) => (
-                    <span key={slice.assetClass} className="inline-flex items-center gap-1.5">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: slice.color }}
-                        aria-hidden="true"
-                      />
-                      <span>
-                        {ASSET_CLASS_META[slice.assetClass].shortName} ({slice.pct.toFixed(0)}%)
-                      </span>
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
+    <div className="space-y-5 pb-8">
+      {/* Portfolio Header */}
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl sm:text-[28px] font-bold tracking-tight text-[#14151F] dark:text-[#F4F4F8]">
+            Portfolio
+          </h2>
+          <p className="text-sm text-[#6A6C7A] dark:text-[#A0A3B5]">
+            Overview of your investments
+          </p>
         </div>
 
-        {/* Three Small Stat Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="rounded-[20px] bg-white dark:bg-[#1D1F2B] border border-[#D9E6DC] dark:border-[#2C2E3E] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md motion-reduce:hover:translate-y-0">
-            <p className="text-[13px] font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
-              Total invested
-            </p>
-            <p className="mt-2 text-2xl font-extrabold text-[#14151F] dark:text-[#F4F4F8] tabular-nums">
-              {state.holdings.length > 0 ? maskCurrency(totalHoldingsCost, isMasked) : '—'}
-            </p>
-          </div>
+        <button
+          type="button"
+          onClick={() => openNewHolding()}
+          title="Add holding"
+          aria-label="Add holding"
+          className="w-11 h-11 rounded-full bg-[#EFEBFD] dark:bg-[#221E3A] border border-[#D6CEFB] dark:border-[#3B3173] text-[#5B3DF5] dark:text-[#A996FF] hover:bg-[#5B3DF5] hover:text-white dark:hover:bg-[#5B3DF5] dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+        >
+          <TrendingUp className="w-5 h-5" aria-hidden="true" />
+        </button>
+      </div>
 
-          <div className="rounded-[20px] bg-white dark:bg-[#1D1F2B] border border-[#D9E6DC] dark:border-[#2C2E3E] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md motion-reduce:hover:translate-y-0">
-            <p className="text-[13px] font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
-              Holdings count
+      {/* 1. TOTAL PORTFOLIO VALUE + LINE CHART */}
+      <section className="rounded-[24px] bg-white dark:bg-[#171823] border border-[#ECECF4] dark:border-[#27293B] p-6 sm:p-7">
+        <div className="grid grid-cols-1 lg:grid-cols-[0.95fr_1.15fr] gap-6 items-end">
+          {/* Left Readout */}
+          <div className="space-y-2 self-start">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#5B3DF5] dark:text-[#A996FF]">
+              Total portfolio value
             </p>
-            <p className="mt-2 text-2xl font-extrabold text-[#14151F] dark:text-[#F4F4F8] tabular-nums">
-              {state.holdings.length > 0 ? state.holdings.length : '—'}
+            <p className="text-3xl sm:text-[38px] font-extrabold tracking-tight tabular-nums text-[#14151F] dark:text-[#F4F4F8] leading-tight">
+              {maskCurrency(totalPortfolioValue, isMasked)}
             </p>
-          </div>
 
-          <div className="rounded-[20px] bg-white dark:bg-[#1D1F2B] border border-[#D9E6DC] dark:border-[#2C2E3E] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md motion-reduce:hover:translate-y-0">
-            <p className="text-[13px] font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
-              Last rate checked
-            </p>
-            <p className="mt-2 text-2xl font-extrabold text-[#14151F] dark:text-[#F4F4F8] tabular-nums">
-              {lastRateCheckedDate ? formatDisplayDate(lastRateCheckedDate) : '—'}
-            </p>
-          </div>
-        </div>
-
-        {/* 2. GETTING STARTED STEPPER (shown until first deposit) */}
-        {showStepper && (
-          <div className="rounded-[24px] bg-white dark:bg-[#1D1F2B] border border-[#D9E6DC] dark:border-[#2C2E3E] p-5 sm:p-6 space-y-4 transition-all duration-200 hover:shadow-md">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div>
-                <h3 className="text-lg font-extrabold text-[#14151F] dark:text-[#F4F4F8]">
-                  Getting started
-                </h3>
-                <p className="text-sm text-[#4A525D] dark:text-[#B4B8C8]">
-                  Four simple steps before your first deposit. Check off each step as you go.
-                </p>
+            <div className="space-y-1 pt-0.5">
+              <div
+                className={`inline-flex items-center gap-1.5 text-sm font-bold tabular-nums ${
+                  displayedGain.amount >= 0
+                    ? 'text-[#15803D] dark:text-[#22C55E]'
+                    : 'text-[#C2410C] dark:text-[#FB7185]'
+                }`}
+              >
+                <span>
+                  {displayedGain.amount >= 0 ? '+' : ''}
+                  {maskCurrency(displayedGain.amount, isMasked)} (
+                  {displayedGain.pct >= 0 ? '+' : ''}
+                  {displayedGain.pct.toFixed(2)}%)
+                </span>
+                {displayedGain.amount >= 0 ? (
+                  <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <ArrowDownRight className="w-4 h-4" aria-hidden="true" />
+                )}
               </div>
-              <span className="text-[13px] font-bold text-[#5B3DF5] dark:text-[#A996FF] tabular-nums">
-                {completedStepIds.length} of {GETTING_STARTED_STEPS.length} complete
-              </span>
+              <p className="text-xs text-[#6A6C7A] dark:text-[#A0A3B5]">
+                {TIMEFRAME_LABELS[timeframe]}
+              </p>
             </div>
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {GETTING_STARTED_STEPS.map((step) => {
-                const isDone = completedStepIds.includes(step.id);
-                const isCurrent = currentStepId === step.id;
+          {/* Right Chart + Timeframe Filter */}
+          <div className="space-y-3">
+            <PortfolioGrowthChart
+              points={growthPoints}
+              isPositive={displayedGain.amount >= 0}
+              isMasked={isMasked}
+            />
+
+            <div className="flex items-center justify-end gap-1.5 flex-wrap">
+              {TIMEFRAMES.map((tf) => {
+                const active = timeframe === tf;
                 return (
                   <button
-                    key={step.id}
+                    key={tf}
                     type="button"
-                    onClick={() => toggleInvestmentStepperStep(step.id)}
-                    aria-pressed={isDone}
-                    className={`min-h-[60px] p-4 rounded-[18px] border text-left flex items-center gap-3 transition-all duration-200 cursor-pointer ${
-                      isDone
-                        ? 'bg-[#BFF2C4]/35 dark:bg-[#BFF2C4]/10 border-[#86EFAC] dark:border-[#2E5A3E]'
-                        : isCurrent
-                        ? 'bg-[#E3DEFA]/60 dark:bg-[#5B3DF5]/20 border-[#5B3DF5] dark:border-[#8B75FF]'
-                        : 'bg-[#EDF4EE]/50 dark:bg-[#14151F] border-[#D9E6DC] dark:border-[#2C2E3E] hover:border-[#5B3DF5]/50'
+                    onClick={() => setTimeframe(tf)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      active
+                        ? 'bg-[#5B3DF5] text-white'
+                        : 'text-[#6A6C7A] dark:text-[#A0A3B5] hover:bg-[#F7F7FB] dark:hover:bg-[#1E202E] hover:text-[#14151F] dark:hover:text-[#F4F4F8]'
                     }`}
                   >
-                    <span
-                      className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-extrabold shrink-0 transition-colors ${
-                        isDone
-                          ? 'bg-[#15803D] text-white'
-                          : isCurrent
-                          ? 'bg-[#5B3DF5] text-white'
-                          : 'bg-white dark:bg-[#1D1F2B] border border-[#D9E6DC] dark:border-[#2C2E3E] text-[#14151F] dark:text-[#F4F4F8]'
-                      }`}
-                    >
-                      {isDone ? <Check className="w-4 h-4" aria-hidden="true" /> : step.number}
-                    </span>
-                    <span
-                      className={`text-sm font-semibold leading-snug ${
-                        isDone
-                          ? 'line-through text-[#4A525D] dark:text-[#B4B8C8]'
-                          : 'text-[#14151F] dark:text-[#F4F4F8]'
-                      }`}
-                    >
-                      {step.title}
-                    </span>
+                    {tf}
                   </button>
                 );
               })}
             </div>
           </div>
-        )}
+        </div>
       </section>
 
-      {/* 3. RECORDED HOLDINGS AND RATES */}
-      <section id="inv-holdings" className="scroll-mt-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-extrabold text-[#14151F] dark:text-[#F4F4F8]">
-              Recorded holdings &amp; rates
-            </h2>
-            <p className="text-sm text-[#4A525D] dark:text-[#B4B8C8]">
-              All yields, sources, and dates are entered by you — Meridian never invents rates.
-            </p>
+      {/* 2. ASSET ALLOCATION DONUT + KEY */}
+      <section className="rounded-[24px] bg-white dark:bg-[#171823] border border-[#ECECF4] dark:border-[#27293B] p-6 sm:p-7 space-y-5">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-[#5B3DF5] dark:text-[#A996FF]">
+          Asset allocation
+        </p>
+
+        <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-8 items-center">
+          {/* Donut Chart */}
+          <div className="flex items-center justify-center">
+            <div className="relative w-[176px] h-[176px] flex items-center justify-center">
+              <svg
+                viewBox="0 0 168 168"
+                className="w-full h-full -rotate-90"
+                role="img"
+                aria-label="Asset allocation donut chart"
+              >
+                <circle
+                  cx="84"
+                  cy="84"
+                  r="62"
+                  fill="none"
+                  stroke="currentColor"
+                  className="text-[#ECECF4] dark:text-[#232536]"
+                  strokeWidth="20"
+                />
+                {allocationSlices.map((slice) => (
+                  <circle
+                    key={slice.label}
+                    cx="84"
+                    cy="84"
+                    r="62"
+                    fill="none"
+                    stroke={slice.color}
+                    strokeWidth="20"
+                    strokeDasharray={`${slice.length} ${slice.circumference}`}
+                    strokeDashoffset={slice.offset}
+                  >
+                    <title>
+                      {slice.label}: {maskCurrency(slice.value, isMasked)} (
+                      {slice.pct.toFixed(1)}%)
+                    </title>
+                  </circle>
+                ))}
+              </svg>
+
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 pointer-events-none">
+                <span className="text-xl font-extrabold tabular-nums text-[#14151F] dark:text-[#F4F4F8]">
+                  100%
+                </span>
+                <span className="text-xs font-medium text-[#6A6C7A] dark:text-[#A0A3B5]">
+                  Allocated
+                </span>
+              </div>
+            </div>
           </div>
-          {state.holdings.length > 0 && (
+
+          {/* Allocation Key */}
+          <div className="divide-y divide-[#ECECF4] dark:divide-[#27293B]">
+            {allocationSlices.map((slice) => (
+              <div
+                key={slice.label}
+                className="py-3 first:pt-0 flex items-center justify-between gap-4"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className="w-3 h-3 rounded-full shrink-0"
+                    style={{ backgroundColor: slice.color }}
+                    aria-hidden="true"
+                  />
+                  <span className="text-sm font-semibold text-[#14151F] dark:text-[#F4F4F8] truncate">
+                    {slice.label}
+                  </span>
+                </div>
+
+                <div className="text-right shrink-0 tabular-nums">
+                  <p className="text-sm font-bold text-[#14151F] dark:text-[#F4F4F8]">
+                    {slice.pct.toFixed(1)}%
+                  </p>
+                  <p
+                    className="text-xs font-semibold"
+                    style={{ color: slice.color }}
+                  >
+                    {maskCurrency(slice.value, isMasked)}
+                  </p>
+                </div>
+              </div>
+            ))}
+
+            <div className="pt-3 flex items-center justify-between gap-4">
+              <span className="text-sm font-bold text-[#6A6C7A] dark:text-[#A0A3B5]">
+                Total
+              </span>
+              <div className="text-right tabular-nums">
+                <p className="text-sm font-extrabold text-[#14151F] dark:text-[#F4F4F8]">
+                  100%
+                </p>
+                <p className="text-sm font-extrabold text-[#14151F] dark:text-[#F4F4F8]">
+                  {maskCurrency(totalPortfolioValue, isMasked)}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. HOLDINGS KEY & TABLE */}
+      <section className="rounded-[24px] bg-white dark:bg-[#171823] border border-[#ECECF4] dark:border-[#27293B] overflow-hidden">
+        <div className="px-6 pt-5 pb-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#5B3DF5] dark:text-[#A996FF]">
+            Holdings
+          </p>
+
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => openNewHolding()}
-              className="inline-flex items-center justify-center gap-2 px-5 min-h-[44px] rounded-full bg-[#D6F53C] text-[#14151F] text-sm font-bold hover:brightness-95 cursor-pointer self-start sm:self-auto whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#D6F53C] text-[#14151F] text-xs font-bold hover:brightness-95 transition-all cursor-pointer whitespace-nowrap"
             >
-              <Plus className="w-4 h-4" aria-hidden="true" />
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               Add holding
             </button>
-          )}
+
+            {hasMoreRows && (
+              <button
+                type="button"
+                onClick={() => setShowAllHoldings((prev) => !prev)}
+                className="inline-flex items-center gap-0.5 text-xs font-bold text-[#5B3DF5] dark:text-[#A996FF] hover:underline cursor-pointer whitespace-nowrap"
+              >
+                {showAllHoldings ? 'Show less' : 'View All'}
+                <ChevronRight
+                  className={`w-3.5 h-3.5 transition-transform ${
+                    showAllHoldings ? 'rotate-90' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+          </div>
         </div>
 
-        {state.holdings.length === 0 ? (
-          <div className="rounded-[24px] bg-white dark:bg-[#1D1F2B] border border-[#D9E6DC] dark:border-[#2C2E3E] p-8 sm:p-10 text-center space-y-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md motion-reduce:hover:translate-y-0">
-            <div className="w-16 h-16 rounded-full bg-[#D6F53C] text-[#14151F] flex items-center justify-center mx-auto">
-              <TrendingUp className="w-8 h-8" aria-hidden="true" />
-            </div>
-            <div className="space-y-1.5">
-              <h3 className="text-lg font-extrabold text-[#14151F] dark:text-[#F4F4F8]">
-                No holdings yet
-              </h3>
-              <p className="text-sm text-[#4A525D] dark:text-[#B4B8C8] max-w-md mx-auto">
-                Record your CIC MMF units, Treasury bills, SACCO shares, or NSE stocks along with the rate you verified.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => openNewHolding()}
-              className="inline-flex items-center justify-center gap-2 px-6 min-h-[44px] rounded-full bg-[#5B3DF5] text-white text-sm font-bold hover:brightness-110 transition-all cursor-pointer"
-            >
-              <Plus className="w-4 h-4" aria-hidden="true" />
-              Add holding
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {state.holdings.map((h) => {
-              const meta = ASSET_CLASS_META[h.assetClass];
-              const gain = h.currentValue - h.costBasis;
-              const stale = isDateOlderThanDays(h.rateDate, 30);
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left border-collapse">
+            <thead>
+              <tr className="border-b border-[#ECECF4] dark:border-[#27293B] text-[11px] font-bold uppercase tracking-wider text-[#6A6C7A] dark:text-[#A0A3B5]">
+                <th className="py-3 px-6">Asset</th>
+                <th className="py-3 px-3 text-right">Shares</th>
+                <th className="py-3 px-3 text-right">Price (KES)</th>
+                <th className="py-3 px-3 text-right">Value (KES)</th>
+                <th className="py-3 px-6 text-right">Change</th>
+              </tr>
+            </thead>
 
-              return (
-                <div
-                  key={h.id}
-                  className="rounded-[24px] bg-white dark:bg-[#1D1F2B] border border-[#D9E6DC] dark:border-[#2C2E3E] p-5 sm:p-6 space-y-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md motion-reduce:hover:translate-y-0"
+            <tbody className="divide-y divide-[#ECECF4] dark:divide-[#27293B] text-sm">
+              {visibleRows.map((row) => (
+                <tr
+                  key={row.id}
+                  className="group hover:bg-[#F7F7FB] dark:hover:bg-[#1E202E] transition-colors"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3.5 min-w-0">
+                  <td className="py-3.5 px-6">
+                    <div className="flex items-center gap-3 min-w-0">
                       <span
-                        className="w-12 h-12 rounded-full flex items-center justify-center text-[#14151F] shrink-0"
-                        style={{ backgroundColor: meta.topBgColor }}
+                        className="w-10 h-10 rounded-[12px] flex items-center justify-center text-white text-xs font-extrabold shrink-0"
+                        style={{ backgroundColor: row.iconBg }}
                       >
-                        <AssetClassIcon assetClass={h.assetClass} className="w-6 h-6" />
+                        <AssetClassIcon
+                          assetClass={row.assetClass}
+                          isInternational={row.market === 'International'}
+                          className="w-4 h-4"
+                        />
                       </span>
+
                       <div className="min-w-0">
-                        <h3 className="text-base font-extrabold text-[#14151F] dark:text-[#F4F4F8] truncate">
-                          {h.name}
-                        </h3>
-                        <p className="text-[13px] font-medium text-[#4A525D] dark:text-[#B4B8C8] truncate">
-                          {h.provider || h.assetClass} · {h.ticker}
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              row.sourceHolding
+                                ? openEditHolding(row.sourceHolding)
+                                : openNewHolding(row)
+                            }
+                            className="font-bold text-[#14151F] dark:text-[#F4F4F8] hover:text-[#5B3DF5] dark:hover:text-[#A996FF] truncate text-left cursor-pointer"
+                          >
+                            {row.name}
+                          </button>
+                          {row.sourceHolding && (
+                            <span className="inline-flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                              <button
+                                type="button"
+                                onClick={() => openEditHolding(row.sourceHolding!)}
+                                aria-label={`Edit ${row.name}`}
+                                className="p-1 text-[#6A6C7A] hover:text-[#5B3DF5] cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deleteHolding(row.sourceHolding!.id)}
+                                aria-label={`Delete ${row.name}`}
+                                className="p-1 text-[#6A6C7A] hover:text-[#E2552E] cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-[#6A6C7A] dark:text-[#A0A3B5] truncate">
+                          {row.subtitle}
                         </p>
                       </div>
                     </div>
+                  </td>
 
-                    <div className="flex items-center gap-1 shrink-0">
+                  <td className="py-3.5 px-3 text-right font-semibold tabular-nums text-[#14151F] dark:text-[#F4F4F8]">
+                    {row.shares.toLocaleString('en-KE')}
+                  </td>
+
+                  <td className="py-3.5 px-3 text-right font-semibold tabular-nums text-[#14151F] dark:text-[#F4F4F8]">
+                    {maskCurrency(row.unitPrice, isMasked)}
+                  </td>
+
+                  <td className="py-3.5 px-3 text-right font-bold tabular-nums text-[#14151F] dark:text-[#F4F4F8]">
+                    {maskCurrency(row.currentValue, isMasked)}
+                  </td>
+
+                  <td
+                    className={`py-3.5 px-6 text-right font-bold tabular-nums ${
+                      row.changePct >= 0
+                        ? 'text-[#15803D] dark:text-[#22C55E]'
+                        : 'text-[#C2410C] dark:text-[#FB7185]'
+                    }`}
+                  >
+                    {row.changePct >= 0 ? '+' : ''}
+                    {row.changePct.toFixed(2)}%
+                  </td>
+                </tr>
+              ))}
+
+              {/* Cash Row */}
+              <tr className="hover:bg-[#F7F7FB] dark:hover:bg-[#1E202E] transition-colors">
+                <td className="py-3.5 px-6">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className="w-10 h-10 rounded-[12px] flex items-center justify-center text-white shrink-0"
+                      style={{ backgroundColor: BUCKET_COLORS.Cash }}
+                    >
+                      <AssetClassIcon assetClass="Cash" className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0">
                       <button
                         type="button"
-                        onClick={() => openEditHolding(h)}
-                        className="px-4 min-h-[44px] rounded-full border border-[#D9E6DC] dark:border-[#2C2E3E] text-sm font-semibold text-[#14151F] dark:text-[#F4F4F8] hover:bg-[#EDF4EE] dark:hover:bg-[#14151F] cursor-pointer"
+                        onClick={() => openAddTransaction('transfer')}
+                        className="font-bold text-[#14151F] dark:text-[#F4F4F8] hover:text-[#5B3DF5] dark:hover:text-[#A996FF] cursor-pointer text-left"
                       >
-                        Edit
+                        Cash
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteHolding(h.id)}
-                        aria-label={`Delete ${h.name}`}
-                        className="w-11 h-11 rounded-full flex items-center justify-center text-[#4A525D] dark:text-[#B4B8C8] hover:text-[#C2410C] cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Numbers Grid */}
-                  <div className="grid grid-cols-3 gap-3 pt-2 border-t border-[#D9E6DC] dark:border-[#2C2E3E]">
-                    <div>
-                      <p className="text-[13px] text-[#4A525D] dark:text-[#B4B8C8]">Invested</p>
-                      <p className="text-sm font-bold text-[#14151F] dark:text-[#F4F4F8] tabular-nums mt-0.5">
-                        {maskCurrency(h.costBasis, isMasked)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[13px] text-[#4A525D] dark:text-[#B4B8C8]">Current</p>
-                      <p className="text-sm font-extrabold text-[#14151F] dark:text-[#F4F4F8] tabular-nums mt-0.5">
-                        {maskCurrency(h.currentValue, isMasked)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[13px] text-[#4A525D] dark:text-[#B4B8C8]">Gain / loss</p>
-                      <p
-                        className={`text-sm font-extrabold tabular-nums mt-0.5 ${
-                          gain >= 0
-                            ? 'text-[#15803D] dark:text-[#4ADE80]'
-                            : 'text-[#C2410C] dark:text-[#FB7185]'
-                        }`}
-                      >
-                        {gain >= 0 ? '+' : ''}
-                        {maskCurrency(gain, isMasked)}
+                      <p className="text-xs text-[#6A6C7A] dark:text-[#A0A3B5]">
+                        KES
                       </p>
                     </div>
                   </div>
+                </td>
+                <td className="py-3.5 px-3 text-right text-[#6A6C7A] dark:text-[#A0A3B5]">
+                  —
+                </td>
+                <td className="py-3.5 px-3 text-right text-[#6A6C7A] dark:text-[#A0A3B5]">
+                  —
+                </td>
+                <td className="py-3.5 px-3 text-right font-bold tabular-nums text-[#14151F] dark:text-[#F4F4F8]">
+                  {maskCurrency(activeCashTotal, isMasked)}
+                </td>
+                <td className="py-3.5 px-6 text-right text-[#6A6C7A] dark:text-[#A0A3B5]">
+                  —
+                </td>
+              </tr>
+            </tbody>
 
-                  {/* User-Entered Rate & Date Provenance */}
-                  <div className="pt-3 border-t border-[#D9E6DC] dark:border-[#2C2E3E] space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-[#5B3DF5] dark:text-[#A996FF] tabular-nums">
-                        {h.currentRate !== undefined
-                          ? `User-entered rate: ${h.currentRate}% p.a.`
-                          : 'Rate not entered yet'}
-                      </span>
-
-                      {stale && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-300 px-3 py-1 text-[13px] font-semibold">
-                          <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
-                          Rate may be outdated
-                        </span>
-                      )}
-                    </div>
-
-                    {(h.rateDate || h.rateSource) && (
-                      <p className="text-[13px] text-[#4A525D] dark:text-[#B4B8C8]">
-                        Rate checked on {h.rateDate ? formatDisplayDate(h.rateDate) : 'date not set'} · Source:{' '}
-                        {h.rateSource || 'Not specified'}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+            <tfoot>
+              <tr className="border-t border-[#ECECF4] dark:border-[#27293B] bg-[#F7F7FB]/70 dark:bg-[#1D1E2C]">
+                <td
+                  colSpan={3}
+                  className="py-4 px-6 text-xs font-bold uppercase tracking-wider text-[#5B3DF5] dark:text-[#A996FF]"
+                >
+                  Total portfolio value
+                </td>
+                <td className="py-4 px-3 text-right text-base font-extrabold tabular-nums text-[#14151F] dark:text-[#F4F4F8]">
+                  {maskCurrency(totalPortfolioValue, isMasked)}
+                </td>
+                <td
+                  className={`py-4 px-6 text-right text-xs font-bold tabular-nums whitespace-nowrap ${
+                    totalGain >= 0
+                      ? 'text-[#15803D] dark:text-[#22C55E]'
+                      : 'text-[#C2410C] dark:text-[#FB7185]'
+                  }`}
+                >
+                  {totalGain >= 0 ? '+' : ''}
+                  {maskCurrency(totalGain, isMasked)} ({totalGainPct >= 0 ? '+' : ''}
+                  {totalGainPct.toFixed(2)}%)
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
       </section>
 
-      {/* 4. EXPLORE KENYAN INVESTMENT OPTIONS */}
-      <section id="inv-explore" className="scroll-mt-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-          <div>
-            <h2 className="text-xl font-extrabold text-[#14151F] dark:text-[#F4F4F8]">
-              Explore Kenyan investment options
-            </h2>
-            <p className="text-sm text-[#4A525D] dark:text-[#B4B8C8]">
-              General descriptions only — select 2–3 cards to compare side by side, or verify live terms with a provider.
-            </p>
-          </div>
-          {compareMessage && (
-            <p className="text-[13px] font-semibold text-[#C2410C] dark:text-[#FCA582]">
-              {compareMessage}
-            </p>
-          )}
-        </div>
-
-        {/* Responsive Grid (3 cols desktop, 2 cols tablet, horizontal swipe carousel on mobile) */}
-        <div className="flex overflow-x-auto overscroll-x-contain snap-x snap-mandatory gap-4 pb-2 md:grid md:grid-cols-2 xl:grid-cols-3 md:gap-5 md:overflow-visible md:pb-0">
-          {EXPLORE_OPTION_LIST.map((opt) => {
-            const isExpanded = Boolean(expandedExplore[opt.title]);
-            const isCompared = compareSelection.includes(opt.title);
-
-            return (
-              <div
-                key={opt.title}
-                className={`min-w-[85%] sm:min-w-[65%] md:min-w-0 snap-start rounded-[24px] bg-white dark:bg-[#1D1F2B] border overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md motion-reduce:hover:translate-y-0 ${
-                  isCompared
-                    ? 'border-[#5B3DF5] ring-2 ring-[#5B3DF5]/30'
-                    : 'border-[#D9E6DC] dark:border-[#2C2E3E]'
-                }`}
-              >
-                <div>
-                  {/* Colored Top Area */}
-                  <div
-                    className="p-5 flex items-start justify-between gap-3"
-                    style={{ backgroundColor: opt.topBgColor }}
-                  >
-                    <div
-                      className={`w-13 h-13 rounded-full flex items-center justify-center shrink-0 ${opt.iconBgClass}`}
-                    >
-                      <AssetClassIcon assetClass={opt.title} className="w-6 h-6" />
-                    </div>
-
-                    <label className="inline-flex items-center gap-2 min-h-[44px] px-3 rounded-full bg-white/85 text-[#14151F] text-[13px] font-bold cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={isCompared}
-                        onChange={() => toggleCompareOption(opt.title)}
-                        className="w-4 h-4 accent-[#5B3DF5]"
-                      />
-                      Compare
-                    </label>
-                  </div>
-
-                  {/* Card Body */}
-                  <div className="p-5 sm:p-6 space-y-4">
-                    <div>
-                      <h3 className="text-lg font-extrabold text-[#14151F] dark:text-[#F4F4F8]">
-                        {opt.title}
-                      </h3>
-                      <p className="mt-1.5 text-sm text-[#4A525D] dark:text-[#B4B8C8] leading-relaxed">
-                        {opt.description}
-                      </p>
-                    </div>
-
-                    {/* Risk & Liquidity Meters */}
-                    <div className="space-y-2.5 pt-2 border-t border-[#D9E6DC] dark:border-[#2C2E3E]">
-                      <DotMeter
-                        label="Risk"
-                        score={opt.riskScore}
-                        ratingWord={opt.riskLabel}
-                      />
-                      <DotMeter
-                        label="Liquidity"
-                        score={opt.liquidityScore}
-                        ratingWord={opt.liquidityLabel}
-                      />
-                    </div>
-
-                    {/* What to compare chips */}
-                    <div className="space-y-2">
-                      <p className="text-[13px] font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
-                        What to compare
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {opt.compareChips.map((chip) => (
-                          <span
-                            key={chip}
-                            className="rounded-full bg-[#EDF4EE] dark:bg-[#14151F] border border-[#D9E6DC] dark:border-[#2C2E3E] px-3 py-1 text-[13px] font-semibold text-[#14151F] dark:text-[#F4F4F8]"
-                          >
-                            {chip}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Typical / Verify Note + Learn More Expander */}
-                    <div className="space-y-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedExplore((prev) => ({
-                            ...prev,
-                            [opt.title]: !prev[opt.title],
-                          }))
-                        }
-                        aria-expanded={isExpanded}
-                        className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-bold text-[#5B3DF5] dark:text-[#A996FF] hover:underline cursor-pointer"
-                      >
-                        {isExpanded ? (
-                          <>
-                            Hide details
-                            <ChevronUp className="w-4 h-4" aria-hidden="true" />
-                          </>
-                        ) : (
-                          <>
-                            Learn more
-                            <ChevronDown className="w-4 h-4" aria-hidden="true" />
-                          </>
-                        )}
-                      </button>
-
-                      {isExpanded && (
-                        <div className="space-y-2 text-sm text-[#4A525D] dark:text-[#B4B8C8] leading-relaxed pb-1">
-                          <p>{opt.learnMore}</p>
-                        </div>
-                      )}
-
-                      <p className="text-[13px] font-medium text-[#4A525D] dark:text-[#B4B8C8]">
-                        Typical characteristics shown · Verify with the provider.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Card Actions */}
-                <div className="px-5 sm:px-6 pb-5 sm:pb-6 pt-2 flex flex-col sm:flex-row gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => handleAddToWatchlist(opt.title)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 min-h-[44px] rounded-full border border-[#D9E6DC] dark:border-[#2C2E3E] text-sm font-bold text-[#14151F] dark:text-[#F4F4F8] hover:bg-[#EDF4EE] dark:hover:bg-[#14151F] transition-colors cursor-pointer"
-                  >
-                    <BookmarkPlus className="w-4 h-4" aria-hidden="true" />
-                    Add to watchlist
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openNewHolding(opt.title)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 min-h-[44px] rounded-full bg-[#D6F53C] text-[#14151F] text-sm font-bold hover:brightness-95 transition-all cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" aria-hidden="true" />
-                    Record holding
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Sticky Compare Bar (appears when 2-3 options are selected) */}
-        {compareSelection.length >= 2 && (
-          <div className="sticky bottom-20 min-[960px]:bottom-4 z-30 rounded-[20px] bg-[#14151F] text-white border border-[#2C2E3E] p-4 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <Columns3 className="w-5 h-5 text-[#D6F53C] shrink-0" aria-hidden="true" />
-              <p className="text-sm font-bold">
-                Comparing {compareSelection.length}: {compareSelection.join(' · ')}
-              </p>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setCompareSelection([])}
-                className="px-4 min-h-[44px] rounded-full bg-white/10 hover:bg-white/20 text-sm font-semibold cursor-pointer"
-              >
-                Clear
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const el = document.getElementById('inv-compare-table');
-                  el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }}
-                className="px-5 min-h-[44px] rounded-full bg-[#D6F53C] text-[#14151F] text-sm font-bold cursor-pointer"
-              >
-                View comparison
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Side-by-Side Comparison Table */}
-        {compareSelection.length >= 2 && (
-          <div
-            id="inv-compare-table"
-            className="scroll-mt-6 rounded-[24px] bg-white dark:bg-[#1D1F2B] border border-[#D9E6DC] dark:border-[#2C2E3E] p-5 sm:p-6 overflow-x-auto"
-          >
-            <div className="flex items-center justify-between gap-3 mb-4">
-              <h3 className="text-lg font-extrabold text-[#14151F] dark:text-[#F4F4F8]">
-                Side-by-side comparison
-              </h3>
-              <button
-                type="button"
-                onClick={() => setCompareSelection([])}
-                className="px-4 min-h-[44px] rounded-full text-sm font-semibold text-[#4A525D] dark:text-[#B4B8C8] hover:text-[#14151F] dark:hover:text-white cursor-pointer"
-              >
-                Close comparison
-              </button>
-            </div>
-
-            <table className="w-full min-w-[540px] text-left border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-[#D9E6DC] dark:border-[#2C2E3E]">
-                  <th className="py-3 pr-4 font-bold text-[#4A525D] dark:text-[#B4B8C8]">
-                    Criteria
-                  </th>
-                  {compareSelection.map((ac) => (
-                    <th
-                      key={ac}
-                      className="py-3 px-4 font-extrabold text-[#14151F] dark:text-[#F4F4F8]"
-                    >
-                      {ac}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#D9E6DC] dark:divide-[#2C2E3E]">
-                <tr>
-                  <td className="py-3.5 pr-4 font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
-                    Risk
-                  </td>
-                  {compareSelection.map((ac) => {
-                    const meta = ASSET_CLASS_META[ac];
-                    return (
-                      <td key={ac} className="py-3.5 px-4 font-semibold text-[#14151F] dark:text-[#F4F4F8]">
-                        {meta.riskLabel} ({meta.riskScore}/5)
-                      </td>
-                    );
-                  })}
-                </tr>
-                <tr>
-                  <td className="py-3.5 pr-4 font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
-                    Liquidity
-                  </td>
-                  {compareSelection.map((ac) => {
-                    const meta = ASSET_CLASS_META[ac];
-                    return (
-                      <td key={ac} className="py-3.5 px-4 font-semibold text-[#14151F] dark:text-[#F4F4F8]">
-                        {meta.liquidityLabel} ({meta.liquidityScore}/5)
-                      </td>
-                    );
-                  })}
-                </tr>
-                <tr>
-                  <td className="py-3.5 pr-4 font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
-                    What to compare
-                  </td>
-                  {compareSelection.map((ac) => {
-                    const meta = ASSET_CLASS_META[ac];
-                    return (
-                      <td key={ac} className="py-3.5 px-4 text-[#14151F] dark:text-[#F4F4F8]">
-                        {meta.compareChips.join(' · ')}
-                      </td>
-                    );
-                  })}
-                </tr>
-                <tr>
-                  <td className="py-3.5 pr-4 font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
-                    Your recorded rates
-                  </td>
-                  {compareSelection.map((ac) => {
-                    const matchingRates = [
-                      ...state.holdings
-                        .filter((h) => h.assetClass === ac && h.currentRate !== undefined)
-                        .map((h) => `${h.provider || h.name}: ${h.currentRate}%`),
-                      ...state.watchlist
-                        .filter((w) => w.assetClass === ac && w.rate !== undefined)
-                        .map((w) => `${w.providerName || 'Watchlist'}: ${w.rate}%`),
-                    ];
-                    return (
-                      <td key={ac} className="py-3.5 px-4 text-[#14151F] dark:text-[#F4F4F8]">
-                        {matchingRates.length > 0 ? matchingRates.join('; ') : 'None entered yet'}
-                      </td>
-                    );
-                  })}
-                </tr>
-                <tr>
-                  <td className="py-3.5 pr-4 font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
-                    Your notes
-                  </td>
-                  {compareSelection.map((ac) => {
-                    const count = state.researchNotes.filter(
-                      (n) => n.linkedOption === ac
-                    ).length;
-                    return (
-                      <td key={ac} className="py-3.5 px-4 text-[#14151F] dark:text-[#F4F4F8]">
-                        {count > 0 ? `${count} saved ${count === 1 ? 'note' : 'notes'}` : 'No notes yet'}
-                      </td>
-                    );
-                  })}
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      {/* 5. WATCHLIST */}
-      <WatchlistSection
-        watchlist={state.watchlist}
-        onAddWatchlist={addWatchlistItem}
-        onUpdateWatchlist={updateWatchlistItem}
-        onDeleteWatchlist={deleteWatchlistItem}
-        onRecordHoldingFromWatchlist={handleRecordFromWatchlist}
-        onJumpToExplore={() => scrollToSection('inv-explore')}
-      />
-
-      {/* 6. RESEARCH NOTES */}
-      <ResearchNotesSection
-        notes={state.researchNotes}
-        legacyNoteText={state.settings.mpesaResearchNotes}
-        onAddNote={addResearchNote}
-        onUpdateNote={updateResearchNote}
-        onDeleteNote={deleteResearchNote}
-        onClearLegacyNote={() => updateSettings({ mpesaResearchNotes: '' })}
-      />
+      {/* Quiet Footer Caption */}
+      <p className="text-center text-xs text-[#6A6C7A] dark:text-[#A0A3B5]">
+        {hasRealHoldings
+          ? 'Your recorded portfolio · Click any holding to edit or update'
+          : 'Sample Kenyan & international placeholders · Click any row or Add holding to record yours'}
+      </p>
 
       {/* HOLDING MODAL */}
       {modalOpen && (
@@ -1051,36 +1142,36 @@ export function InvestmentsPage() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#14151F]/50 p-4"
           role="dialog"
           aria-modal="true"
-          aria-label={editing ? 'Edit Holding' : 'Record Investment Holding'}
+          aria-label={editing ? 'Edit Holding' : 'Add Investment Holding'}
         >
           <form
             onSubmit={handleSaveHolding}
-            className="w-full max-w-[480px] bg-white dark:bg-[#1D1F2B] rounded-[24px] border border-[#D9E6DC] dark:border-[#2C2E3E] p-6 space-y-4 shadow-2xl max-h-[90dvh] overflow-y-auto overscroll-contain"
+            className="w-full max-w-[480px] bg-white dark:bg-[#171823] rounded-[24px] border border-[#ECECF4] dark:border-[#27293B] p-6 space-y-4 shadow-2xl max-h-[90dvh] overflow-y-auto overscroll-contain"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold text-[#14151F] dark:text-[#F4F4F8]">
-                {editing ? 'Edit holding' : 'Record holding'}
+                {editing ? 'Edit holding' : 'Add holding'}
               </h3>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
                 aria-label="Close modal"
-                className="w-11 h-11 rounded-full flex items-center justify-center hover:bg-[#EDF4EE] dark:hover:bg-[#14151F] cursor-pointer"
+                className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-[#F7F7FB] dark:hover:bg-[#1E202E] cursor-pointer"
               >
-                <X className="w-5 h-5 text-[#4A525D] dark:text-[#B4B8C8]" />
+                <X className="w-5 h-5 text-[#6A6C7A] dark:text-[#A0A3B5]" />
               </button>
             </div>
 
             <div className="space-y-3 text-sm">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block space-y-1">
-                  <span className="block text-[13px] font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
+                  <span className="block text-xs font-semibold text-[#6A6C7A] dark:text-[#A0A3B5]">
                     Asset class
                   </span>
                   <select
                     value={assetClass}
                     onChange={(e) => setAssetClass(e.target.value as AssetClass)}
-                    className="w-full min-h-[44px] rounded-[12px] border border-[#D9E6DC] dark:border-[#2C2E3E] bg-[#EDF4EE]/50 dark:bg-[#14151F] px-3 text-sm text-[#14151F] dark:text-[#F4F4F8]"
+                    className="w-full min-h-[44px] rounded-[12px] border border-[#ECECF4] dark:border-[#27293B] bg-[#F7F7FB] dark:bg-[#1E202E] px-3 text-sm text-[#14151F] dark:text-[#F4F4F8]"
                   >
                     {ASSET_CLASSES.map((ac) => (
                       <option key={ac} value={ac}>
@@ -1091,63 +1182,63 @@ export function InvestmentsPage() {
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="block text-[13px] font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
-                    Provider
+                  <span className="block text-xs font-semibold text-[#6A6C7A] dark:text-[#A0A3B5]">
+                    Market / Provider
                   </span>
                   <input
                     type="text"
                     value={provider}
                     onChange={(e) => setProvider(e.target.value)}
-                    placeholder="e.g. CIC Asset Management"
-                    className="w-full min-h-[44px] rounded-[12px] border border-[#D9E6DC] dark:border-[#2C2E3E] bg-[#EDF4EE]/50 dark:bg-[#14151F] px-3 text-sm text-[#14151F] dark:text-[#F4F4F8]"
+                    placeholder="e.g. NSE Kenya or Vanguard"
+                    className="w-full min-h-[44px] rounded-[12px] border border-[#ECECF4] dark:border-[#27293B] bg-[#F7F7FB] dark:bg-[#1E202E] px-3 text-sm text-[#14151F] dark:text-[#F4F4F8]"
                   />
                 </label>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-[1fr_130px] gap-3">
                 <label className="block space-y-1">
-                  <span className="block text-[13px] font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
-                    Holding name
+                  <span className="block text-xs font-semibold text-[#6A6C7A] dark:text-[#A0A3B5]">
+                    Asset name
                   </span>
                   <input
                     type="text"
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. CIC Money Market Fund"
-                    className="w-full min-h-[44px] rounded-[12px] border border-[#D9E6DC] dark:border-[#2C2E3E] bg-[#EDF4EE]/50 dark:bg-[#14151F] px-3 text-sm text-[#14151F] dark:text-[#F4F4F8]"
+                    placeholder="e.g. Safaricom PLC or Vanguard S&P 500"
+                    className="w-full min-h-[44px] rounded-[12px] border border-[#ECECF4] dark:border-[#27293B] bg-[#F7F7FB] dark:bg-[#1E202E] px-3 text-sm text-[#14151F] dark:text-[#F4F4F8]"
                   />
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="block text-[13px] font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
-                    Ticker / Ref
+                  <span className="block text-xs font-semibold text-[#6A6C7A] dark:text-[#A0A3B5]">
+                    Ticker
                   </span>
                   <input
                     type="text"
                     value={ticker}
                     onChange={(e) => setTicker(e.target.value.toUpperCase())}
-                    placeholder="CIC-MMF"
-                    className="w-full min-h-[44px] rounded-[12px] border border-[#D9E6DC] dark:border-[#2C2E3E] bg-[#EDF4EE]/50 dark:bg-[#14151F] px-3 text-sm text-[#14151F] dark:text-[#F4F4F8]"
+                    placeholder="SCOM / VOO"
+                    className="w-full min-h-[44px] rounded-[12px] border border-[#ECECF4] dark:border-[#27293B] bg-[#F7F7FB] dark:bg-[#1E202E] px-3 text-sm text-[#14151F] dark:text-[#F4F4F8]"
                   />
                 </label>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="block space-y-1">
-                  <span className="block text-[13px] font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
-                    Units
+                  <span className="block text-xs font-semibold text-[#6A6C7A] dark:text-[#A0A3B5]">
+                    Shares / Units
                   </span>
                   <input
                     type="number"
                     step="0.01"
                     value={units}
                     onChange={(e) => setUnits(e.target.value)}
-                    className="w-full min-h-[44px] rounded-[12px] border border-[#D9E6DC] dark:border-[#2C2E3E] bg-[#EDF4EE]/50 dark:bg-[#14151F] px-3 text-sm text-[#14151F] dark:text-[#F4F4F8]"
+                    className="w-full min-h-[44px] rounded-[12px] border border-[#ECECF4] dark:border-[#27293B] bg-[#F7F7FB] dark:bg-[#1E202E] px-3 text-sm text-[#14151F] dark:text-[#F4F4F8]"
                   />
                 </label>
                 <label className="block space-y-1">
-                  <span className="block text-[13px] font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
+                  <span className="block text-xs font-semibold text-[#6A6C7A] dark:text-[#A0A3B5]">
                     Invested (KSh)
                   </span>
                   <input
@@ -1156,12 +1247,12 @@ export function InvestmentsPage() {
                     required
                     value={costBasis}
                     onChange={(e) => setCostBasis(e.target.value)}
-                    className="w-full min-h-[44px] rounded-[12px] border border-[#D9E6DC] dark:border-[#2C2E3E] bg-[#EDF4EE]/50 dark:bg-[#14151F] px-3 text-sm text-[#14151F] dark:text-[#F4F4F8]"
+                    className="w-full min-h-[44px] rounded-[12px] border border-[#ECECF4] dark:border-[#27293B] bg-[#F7F7FB] dark:bg-[#1E202E] px-3 text-sm text-[#14151F] dark:text-[#F4F4F8]"
                   />
                 </label>
                 <label className="block space-y-1">
-                  <span className="block text-[13px] font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
-                    Current (KSh)
+                  <span className="block text-xs font-semibold text-[#6A6C7A] dark:text-[#A0A3B5]">
+                    Current value (KSh)
                   </span>
                   <input
                     type="number"
@@ -1169,46 +1260,7 @@ export function InvestmentsPage() {
                     required
                     value={currentValue}
                     onChange={(e) => setCurrentValue(e.target.value)}
-                    className="w-full min-h-[44px] rounded-[12px] border border-[#D9E6DC] dark:border-[#2C2E3E] bg-[#EDF4EE]/50 dark:bg-[#14151F] px-3 text-sm text-[#14151F] dark:text-[#F4F4F8]"
-                  />
-                </label>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                <label className="block space-y-1">
-                  <span className="block text-[13px] font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
-                    Rate (% p.a.)
-                  </span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={currentRate}
-                    onChange={(e) => setCurrentRate(e.target.value)}
-                    placeholder="Optional"
-                    className="w-full min-h-[44px] rounded-[12px] border border-[#D9E6DC] dark:border-[#2C2E3E] bg-[#EDF4EE]/50 dark:bg-[#14151F] px-3 text-sm text-[#14151F] dark:text-[#F4F4F8]"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="block text-[13px] font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
-                    Source
-                  </span>
-                  <input
-                    type="text"
-                    value={rateSource}
-                    onChange={(e) => setRateSource(e.target.value)}
-                    placeholder="e.g. CIC sheet"
-                    className="w-full min-h-[44px] rounded-[12px] border border-[#D9E6DC] dark:border-[#2C2E3E] bg-[#EDF4EE]/50 dark:bg-[#14151F] px-3 text-sm text-[#14151F] dark:text-[#F4F4F8]"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="block text-[13px] font-semibold text-[#4A525D] dark:text-[#B4B8C8]">
-                    Rate date
-                  </span>
-                  <input
-                    type="date"
-                    value={rateDate}
-                    onChange={(e) => setRateDate(e.target.value)}
-                    className="w-full min-h-[44px] rounded-[12px] border border-[#D9E6DC] dark:border-[#2C2E3E] bg-[#EDF4EE]/50 dark:bg-[#14151F] px-3 text-sm text-[#14151F] dark:text-[#F4F4F8]"
+                    className="w-full min-h-[44px] rounded-[12px] border border-[#ECECF4] dark:border-[#27293B] bg-[#F7F7FB] dark:bg-[#1E202E] px-3 text-sm text-[#14151F] dark:text-[#F4F4F8]"
                   />
                 </label>
               </div>
@@ -1218,13 +1270,13 @@ export function InvestmentsPage() {
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="px-5 min-h-[44px] rounded-full text-sm font-semibold text-[#4A525D] dark:text-[#B4B8C8] cursor-pointer"
+                className="px-5 min-h-[44px] rounded-full text-sm font-semibold text-[#6A6C7A] dark:text-[#A0A3B5] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-6 min-h-[44px] rounded-full bg-[#D6F53C] text-[#14151F] text-sm font-bold cursor-pointer"
+                className="px-6 min-h-[44px] rounded-full bg-[#D6F53C] text-[#14151F] text-sm font-bold cursor-pointer hover:brightness-95"
               >
                 Save holding
               </button>

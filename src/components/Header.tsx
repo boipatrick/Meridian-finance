@@ -20,10 +20,10 @@ const PAGE_SUBTITLES: Record<NavPage, string> = {
   history: 'Search, filter, import, or edit every transaction.',
   budget: 'Pay-cycle budgets, daily transport tracking, and spending alerts.',
   accounts: 'M-Pesa, banks, investments, debts, and money owed to you.',
-  investments: 'CIC MMF, research notes, and Kenyan investment options.',
+  investments: 'Portfolio overview across Kenyan and international investments.',
   goals: 'Emergency fund and steady-pace savings targets.',
   tax: 'KRA PIN, PAYE summary, tax reliefs, and SHA insurance.',
-  advisor: 'Allocate extra income and plan your fastest route to financial freedom.',
+  advisor: 'Ask Friday AI to allocate extra income and plan your fastest route to financial freedom.',
 };
 
 export function Header() {

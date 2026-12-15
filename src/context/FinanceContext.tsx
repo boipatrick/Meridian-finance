@@ -142,7 +142,7 @@ interface FinanceContextValue {
   deleteAccount: (id: string) => void;
   addCategory: (category: Omit<Category, 'id'>) => void;
   upsertBudget: (budget: Omit<Budget, 'id'> & { id?: string }) => void;
-  addDebt: (debt: Omit<Debt, 'id'>) => void;
+  addDebt: (debt: Omit<Debt, 'id'>) => Debt;
   updateDebt: (debt: Debt) => void;
   deleteDebt: (id: string) => void;
   addReceivable: (rec: Omit<Receivable, 'id'>) => void;
@@ -269,9 +269,10 @@ function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<strin
 function applyTransactionEffects(
   accounts: Account[],
   debts: Debt[],
+  receivables: Receivable[],
   tx: Omit<Transaction, 'id'>,
   direction: 1 | -1
-): { accounts: Account[]; debts: Debt[] } {
+): { accounts: Account[]; debts: Debt[]; receivables: Receivable[] } {
   const autoRepaid = tx.autoFulizaRepaid || 0;
 
   const nextAccounts = accounts.map((acc) => {
@@ -300,6 +301,9 @@ function applyTransactionEffects(
     if (tx.type === 'expense' && tx.fundedByDebtId && debt.id === tx.fundedByDebtId) {
       debtDelta += tx.amount * direction;
     }
+    if (tx.type === 'income' && tx.borrowedDebtId && debt.id === tx.borrowedDebtId) {
+      debtDelta += tx.amount * direction;
+    }
     if (tx.type === 'transfer' && tx.toDebtId && debt.id === tx.toDebtId) {
       debtDelta -= tx.amount * direction;
     }
@@ -313,7 +317,22 @@ function applyTransactionEffects(
     };
   });
 
-  return { accounts: nextAccounts, debts: nextDebts };
+  const nextReceivables = receivables.map((rec) => {
+    if (tx.type === 'income' && tx.fromReceivableId && rec.id === tx.fromReceivableId) {
+      const nextAmt = Math.max(
+        0,
+        Math.round((rec.amount - tx.amount * direction) * 100) / 100
+      );
+      return {
+        ...rec,
+        amount: nextAmt,
+        status: nextAmt <= 0.01 ? ('settled' as const) : ('pending' as const),
+      };
+    }
+    return rec;
+  });
+
+  return { accounts: nextAccounts, debts: nextDebts, receivables: nextReceivables };
 }
 
 export function FinanceProvider({ children }: { children: React.ReactNode }) {
@@ -600,6 +619,10 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
                 investmentStepperSteps: Array.isArray(data.investmentStepperSteps)
                   ? data.investmentStepperSteps
                   : prev.settings.investmentStepperSteps ?? [],
+                fridayAutoBudgetEnabled:
+                  data.fridayAutoBudgetEnabled ?? prev.settings.fridayAutoBudgetEnabled ?? true,
+                fridayAutoInsightsEnabled:
+                  data.fridayAutoInsightsEnabled ?? prev.settings.fridayAutoInsightsEnabled ?? true,
               },
             }));
             setSyncStatus(navigator.onLine ? 'synced' : 'offline');
@@ -1013,7 +1036,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       const targetAcc = targetAccId
         ? prev.accounts.find((a) => a.id === targetAccId)
         : undefined;
-      if (targetAcc?.type === 'mpesa_wallet' && !mainTx.autoFulizaRepaid) {
+      if (
+        targetAcc?.type === 'mpesa_wallet' &&
+        !mainTx.autoFulizaRepaid &&
+        !mainTx.skipAutoFulizaSweep &&
+        mainTx.borrowedDebtId !== prev.debts.find((d) => d.debtType === 'Fuliza')?.id
+      ) {
         const fuliza = prev.debts.find(
           (d) => d.debtType === 'Fuliza' && d.balance > 0
         );
@@ -1052,19 +1080,28 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
       let accounts = prev.accounts;
       let debts = prev.debts;
+      let receivables = prev.receivables;
       for (const tx of created) {
-        const res = applyTransactionEffects(accounts, debts, tx, 1);
+        const res = applyTransactionEffects(accounts, debts, receivables, tx, 1);
         accounts = res.accounts;
         debts = res.debts;
+        receivables = res.receivables;
       }
       accounts.forEach((a) => writeDocToCloud('accounts', a.id, a as unknown as Record<string, unknown>));
       debts.forEach((d) => writeDocToCloud('debts', d.id, d as unknown as Record<string, unknown>));
+      receivables.forEach((r) => {
+        const prevRec = prev.receivables.find((pr) => pr.id === r.id);
+        if (prevRec?.amount !== r.amount || prevRec?.status !== r.status) {
+          writeDocToCloud('receivables', r.id, r as unknown as Record<string, unknown>);
+        }
+      });
       created.forEach((t) => writeDocToCloud('transactions', t.id, t as unknown as Record<string, unknown>));
 
       return {
         ...prev,
         accounts,
         debts,
+        receivables,
         transactions: [...created, ...prev.transactions],
       };
     });
@@ -1077,6 +1114,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => {
       let accounts = prev.accounts;
       let debts = prev.debts;
+      let receivables = prev.receivables;
       const allCreated: Transaction[] = [];
 
       txs.forEach((txData, idx) => {
@@ -1092,7 +1130,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         const targetAcc = targetAccId
           ? accounts.find((a) => a.id === targetAccId)
           : undefined;
-        if (targetAcc?.type === 'mpesa_wallet' && !mainTx.autoFulizaRepaid) {
+        if (
+          targetAcc?.type === 'mpesa_wallet' &&
+          !mainTx.autoFulizaRepaid &&
+          !mainTx.skipAutoFulizaSweep &&
+          mainTx.borrowedDebtId !== debts.find((d) => d.debtType === 'Fuliza')?.id
+        ) {
           const fuliza = debts.find(
             (d) => d.debtType === 'Fuliza' && d.balance > 0
           );
@@ -1129,9 +1172,10 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         }
 
         for (const tx of entryGroup) {
-          const res = applyTransactionEffects(accounts, debts, tx, 1);
+          const res = applyTransactionEffects(accounts, debts, receivables, tx, 1);
           accounts = res.accounts;
           debts = res.debts;
+          receivables = res.receivables;
           allCreated.push(tx);
         }
       });
@@ -1148,6 +1192,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           writeDocToCloud('debts', d.id, d as unknown as Record<string, unknown>);
         }
       });
+      receivables.forEach((r) => {
+        const prevRec = prev.receivables.find((pr) => pr.id === r.id);
+        if (prevRec?.amount !== r.amount || prevRec?.status !== r.status) {
+          writeDocToCloud('receivables', r.id, r as unknown as Record<string, unknown>);
+        }
+      });
       allCreated.forEach((t) =>
         writeDocToCloud('transactions', t.id, t as unknown as Record<string, unknown>)
       );
@@ -1156,6 +1206,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         accounts,
         debts,
+        receivables,
         transactions: [...allCreated, ...prev.transactions],
       };
     });
@@ -1165,17 +1216,24 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => {
       const oldTx = prev.transactions.find((t) => t.id === updatedTx.id);
       if (!oldTx) return prev;
-      const rev = applyTransactionEffects(prev.accounts, prev.debts, oldTx, -1);
-      const next = applyTransactionEffects(rev.accounts, rev.debts, updatedTx, 1);
+      const rev = applyTransactionEffects(prev.accounts, prev.debts, prev.receivables, oldTx, -1);
+      const next = applyTransactionEffects(rev.accounts, rev.debts, rev.receivables, updatedTx, 1);
 
       next.accounts.forEach((a) => writeDocToCloud('accounts', a.id, a as unknown as Record<string, unknown>));
       next.debts.forEach((d) => writeDocToCloud('debts', d.id, d as unknown as Record<string, unknown>));
+      next.receivables.forEach((r) => {
+        const prevRec = prev.receivables.find((pr) => pr.id === r.id);
+        if (prevRec?.amount !== r.amount || prevRec?.status !== r.status) {
+          writeDocToCloud('receivables', r.id, r as unknown as Record<string, unknown>);
+        }
+      });
       writeDocToCloud('transactions', updatedTx.id, updatedTx as unknown as Record<string, unknown>);
 
       return {
         ...prev,
         accounts: next.accounts,
         debts: next.debts,
+        receivables: next.receivables,
         transactions: prev.transactions.map((t) => (t.id === updatedTx.id ? updatedTx : t)),
       };
     });
@@ -1190,20 +1248,29 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
       let accounts = prev.accounts;
       let debts = prev.debts;
+      let receivables = prev.receivables;
       for (const tx of toRemove) {
-        const res = applyTransactionEffects(accounts, debts, tx, -1);
+        const res = applyTransactionEffects(accounts, debts, receivables, tx, -1);
         accounts = res.accounts;
         debts = res.debts;
+        receivables = res.receivables;
         deleteDocFromCloud('transactions', tx.id);
       }
       accounts.forEach((a) => writeDocToCloud('accounts', a.id, a as unknown as Record<string, unknown>));
       debts.forEach((d) => writeDocToCloud('debts', d.id, d as unknown as Record<string, unknown>));
+      receivables.forEach((r) => {
+        const prevRec = prev.receivables.find((pr) => pr.id === r.id);
+        if (prevRec?.amount !== r.amount || prevRec?.status !== r.status) {
+          writeDocToCloud('receivables', r.id, r as unknown as Record<string, unknown>);
+        }
+      });
 
       const removeIds = new Set(toRemove.map((t) => t.id));
       return {
         ...prev,
         accounts,
         debts,
+        receivables,
         transactions: prev.transactions.filter((t) => !removeIds.has(t.id)),
       };
     });
@@ -1254,10 +1321,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const addDebt = (data: Omit<Debt, 'id'>) => {
-    const debt: Debt = { ...data, id: `debt-${Date.now()}` };
+  const addDebt = (data: Omit<Debt, 'id'>): Debt => {
+    const debt: Debt = { ...data, id: `debt-${Date.now()}-${Math.random().toString(36).slice(2, 5)}` };
     setState((prev) => ({ ...prev, debts: [...prev.debts, debt] }));
     writeDocToCloud('debts', debt.id, debt as unknown as Record<string, unknown>);
+    return debt;
   };
 
   const updateDebt = (debt: Debt) => {
@@ -1481,7 +1549,13 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      const effects = applyTransactionEffects(prev.accounts, prev.debts, salaryTx, 1);
+      const effects = applyTransactionEffects(
+        prev.accounts,
+        prev.debts,
+        prev.receivables,
+        salaryTx,
+        1
+      );
 
       effects.accounts.forEach((a) =>
         writeDocToCloud('accounts', a.id, a as unknown as Record<string, unknown>)
@@ -1549,6 +1623,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         const effects = applyTransactionEffects(
           prev.accounts,
           prev.debts,
+          prev.receivables,
           matchingTx,
           -1
         );

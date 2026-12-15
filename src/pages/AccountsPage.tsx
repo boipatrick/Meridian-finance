@@ -435,10 +435,37 @@ export function AccountsPage() {
                 )}
               </div>
 
-              <div className="flex items-center justify-between sm:justify-end gap-3">
-                <span className="text-base font-extrabold text-[#C2410C] dark:text-[#FCA582] tabular-nums">
+              <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
+                <span className="text-base font-extrabold text-[#C2410C] dark:text-[#FCA582] tabular-nums mr-1">
                   {maskCurrency(debt.balance, isMasked)}
                 </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    openAddTransaction('income', {
+                      type: 'income',
+                      borrowedDebtId: debt.id,
+                      excludeFromIncome: true,
+                      note: `Borrowed via ${debt.name}`,
+                    })
+                  }
+                  className="px-3 py-1.5 rounded-full bg-[#EFEBFD] dark:bg-[#28224A] text-xs font-semibold text-[#5B3DF5] dark:text-[#A996FF] cursor-pointer"
+                >
+                  + Sent to me
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    openAddTransaction('transfer', {
+                      type: 'transfer',
+                      toDebtId: debt.id,
+                      note: `Repayment · ${debt.name}`,
+                    })
+                  }
+                  className="px-3 py-1.5 rounded-full bg-[#F7F7FB] dark:bg-[#14151F] border border-[#ECECF4] dark:border-[#2E3044] text-xs font-semibold text-[#14151F] dark:text-[#F4F4F8] cursor-pointer"
+                >
+                  Pay
+                </button>
                 <button
                   type="button"
                   onClick={() => openEditDebt(debt)}
@@ -550,14 +577,31 @@ export function AccountsPage() {
                     {maskCurrency(rec.amount, isMasked)}
                   </span>
                   {rec.status === 'pending' && (
-                    <button
-                      type="button"
-                      onClick={() => updateReceivable({ ...rec, status: 'settled' })}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EFFCF1] text-[#15803D] font-semibold cursor-pointer"
-                    >
-                      <CheckCircle2 className="w-3 h-3" />
-                      Settled
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openAddTransaction('income', {
+                            type: 'income',
+                            amount: rec.amount,
+                            fromReceivableId: rec.id,
+                            excludeFromIncome: true,
+                            note: `Repayment from ${rec.person}`,
+                          })
+                        }
+                        className="px-2.5 py-1 rounded-full bg-[#EFEBFD] dark:bg-[#28224A] text-[#5B3DF5] dark:text-[#A996FF] font-semibold cursor-pointer"
+                      >
+                        Record payment
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateReceivable({ ...rec, status: 'settled' })}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EFFCF1] text-[#15803D] font-semibold cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3 h-3" />
+                        Settled
+                      </button>
+                    </>
                   )}
                   <button
                     type="button"

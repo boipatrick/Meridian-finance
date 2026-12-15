@@ -72,13 +72,7 @@ function AppShell() {
   };
 
   return (
-    <div
-      className={`min-h-[100dvh] overflow-x-clip text-[#14151F] dark:text-[#F4F4F8] flex flex-col transition-colors duration-200 ${
-        activeAspect === 'finance' && activePage === 'investments'
-          ? 'bg-[#EDF4EE] dark:bg-[#14151F]'
-          : 'bg-[#F7F7FB] dark:bg-[#11121B]'
-      }`}
-    >
+    <div className="min-h-[100dvh] overflow-x-clip bg-[#F7F7FB] dark:bg-[#11121B] text-[#14151F] dark:text-[#F4F4F8] flex flex-col transition-colors duration-200">
       <LifeHubTopBar />
 
       {activeAspect === 'overview' && (

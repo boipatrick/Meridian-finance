@@ -144,8 +144,8 @@ export function calculateCycleCashFlow(
 
   for (const tx of transactions) {
     if (!isDateInCycle(tx.date, cycleStart, cycleEnd)) continue;
-    // Transfers and debt repayments (type === 'transfer') do NOT count as income or expense
-    if (tx.type === 'income') {
+    // Transfers, debt repayments (type === 'transfer'), and borrowed cash/Fuliza advances do NOT count as earned income
+    if (tx.type === 'income' && !tx.excludeFromIncome && !tx.borrowedDebtId) {
       income += tx.amount;
     } else if (tx.type === 'expense') {
       expenses += tx.amount;

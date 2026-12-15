@@ -70,7 +70,8 @@ service cloud.firestore {
           'currentCycleStart', 'currentCycleEnd', 'cycleEndUnconfirmed',
           'cycleEndOptions', 'pinHash', 'pinSalt', 'totpEnabled', 'totpSecret',
           'webauthnCredentialId', 'revokedBefore', 'inactivityLockMinutes',
-          'lockOnBackground', 'fulizaDec10Applied', 'investmentStepperSteps', 'updatedAt'
+          'lockOnBackground', 'fulizaDec10Applied', 'investmentStepperSteps',
+          'fridayAutoBudgetEnabled', 'fridayAutoInsightsEnabled', 'updatedAt'
         ])
         && data.uid == userId
         && data.theme in ['light', 'dark']
@@ -98,6 +99,8 @@ service cloud.firestore {
           && data.investmentStepperSteps.size() <= 4
           && (data.investmentStepperSteps.size() == 0 || (data.investmentStepperSteps[0] is string && data.investmentStepperSteps[0].size() <= 40))
         ))
+        && isOptBool(data, 'fridayAutoBudgetEnabled')
+        && isOptBool(data, 'fridayAutoInsightsEnabled')
         && data.updatedAt is timestamp;
     }
 
@@ -137,7 +140,9 @@ service cloud.firestore {
       return data.keys().hasAll(['uid', 'date', 'amount', 'type', 'accountId', 'categoryId', 'paymentMethod', 'note', 'updatedAt'])
         && data.keys().hasOnly([
           'uid', 'date', 'amount', 'type', 'accountId', 'toAccountId',
-          'toDebtId', 'fundedByDebtId', 'autoFulizaRepaid', 'autoFulizaDebtId',
+          'toDebtId', 'fundedByDebtId', 'fromReceivableId', 'borrowedDebtId',
+          'excludeFromIncome', 'skipAutoFulizaSweep',
+          'autoFulizaRepaid', 'autoFulizaDebtId',
           'categoryId', 'paymentMethod', 'mpesaCode',
           'feeAmount', 'linkedParentTxId', 'isFeeEntry', 'note', 'updatedAt'
         ])
@@ -149,6 +154,10 @@ service cloud.firestore {
         && isOptStr(data, 'toAccountId', 128)
         && isOptStr(data, 'toDebtId', 128)
         && isOptStr(data, 'fundedByDebtId', 128)
+        && isOptStr(data, 'fromReceivableId', 128)
+        && isOptStr(data, 'borrowedDebtId', 128)
+        && isOptBool(data, 'excludeFromIncome')
+        && isOptBool(data, 'skipAutoFulizaSweep')
         && isOptNum(data, 'autoFulizaRepaid')
         && isOptStr(data, 'autoFulizaDebtId', 128)
         && data.categoryId is string && data.categoryId.size() <= 128
@@ -163,7 +172,7 @@ service cloud.firestore {
 
     function isValidBudget(data, userId) {
       return data.keys().hasAll(['uid', 'categoryId', 'cycleId', 'plannedAmount', 'cadence', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'categoryId', 'cycleId', 'plannedAmount', 'cadence', 'dailyAmount', 'workdaysCount', 'label', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'categoryId', 'cycleId', 'plannedAmount', 'cadence', 'dailyAmount', 'workdaysCount', 'label', 'autoAdjustedByFriday', 'previousPlannedAmount', 'fridayAdjustmentReason', 'updatedAt'])
         && data.uid == userId
         && data.categoryId is string && data.categoryId.size() <= 128
         && data.cycleId is string && data.cycleId.size() <= 40
@@ -172,6 +181,9 @@ service cloud.firestore {
         && isOptNum(data, 'dailyAmount')
         && isOptNum(data, 'workdaysCount')
         && isOptStr(data, 'label', 100)
+        && isOptBool(data, 'autoAdjustedByFriday')
+        && isOptNum(data, 'previousPlannedAmount')
+        && isOptStr(data, 'fridayAdjustmentReason', 200)
         && data.updatedAt is timestamp;
     }
 
@@ -432,7 +444,8 @@ service cloud.firestore {
             'currentCycleStart', 'currentCycleEnd', 'cycleEndUnconfirmed',
             'cycleEndOptions', 'pinHash', 'pinSalt', 'totpEnabled', 'totpSecret',
             'webauthnCredentialId', 'revokedBefore', 'inactivityLockMinutes',
-            'lockOnBackground', 'fulizaDec10Applied', 'investmentStepperSteps', 'updatedAt'
+            'lockOnBackground', 'fulizaDec10Applied', 'investmentStepperSteps',
+            'fridayAutoBudgetEnabled', 'fridayAutoInsightsEnabled', 'updatedAt'
           ]);
         allow delete: if false;
       }
@@ -477,7 +490,7 @@ service cloud.firestore {
         allow get: if isOwner(userId) && isValidId(transactionId);
         allow list: if isOwner(userId) && existing().uid == request.auth.uid;
         allow create: if isOwner(userId) && isValidId(transactionId) && isValidTransaction(incoming(), userId) && hasParentUser(userId) && incoming().updatedAt == request.time;
-        allow update: if isOwner(userId) && isValidId(transactionId) && isValidTransaction(incoming(), userId) && hasParentUser(userId) && incoming().uid == existing().uid && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'amount', 'type', 'accountId', 'toAccountId', 'toDebtId', 'fundedByDebtId', 'autoFulizaRepaid', 'autoFulizaDebtId', 'categoryId', 'paymentMethod', 'mpesaCode', 'feeAmount', 'linkedParentTxId', 'isFeeEntry', 'note', 'updatedAt']);
+        allow update: if isOwner(userId) && isValidId(transactionId) && isValidTransaction(incoming(), userId) && hasParentUser(userId) && incoming().uid == existing().uid && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'amount', 'type', 'accountId', 'toAccountId', 'toDebtId', 'fundedByDebtId', 'fromReceivableId', 'borrowedDebtId', 'excludeFromIncome', 'skipAutoFulizaSweep', 'autoFulizaRepaid', 'autoFulizaDebtId', 'categoryId', 'paymentMethod', 'mpesaCode', 'feeAmount', 'linkedParentTxId', 'isFeeEntry', 'note', 'updatedAt']);
         allow delete: if isOwner(userId) && isValidId(transactionId);
       }
 
@@ -485,7 +498,7 @@ service cloud.firestore {
         allow get: if isOwner(userId) && isValidId(budgetId);
         allow list: if isOwner(userId) && existing().uid == request.auth.uid;
         allow create: if isOwner(userId) && isValidId(budgetId) && isValidBudget(incoming(), userId) && hasParentUser(userId) && incoming().updatedAt == request.time;
-        allow update: if isOwner(userId) && isValidId(budgetId) && isValidBudget(incoming(), userId) && hasParentUser(userId) && incoming().uid == existing().uid && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'cycleId', 'plannedAmount', 'cadence', 'dailyAmount', 'workdaysCount', 'label', 'updatedAt']);
+        allow update: if isOwner(userId) && isValidId(budgetId) && isValidBudget(incoming(), userId) && hasParentUser(userId) && incoming().uid == existing().uid && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'cycleId', 'plannedAmount', 'cadence', 'dailyAmount', 'workdaysCount', 'label', 'autoAdjustedByFriday', 'previousPlannedAmount', 'fridayAdjustmentReason', 'updatedAt']);
         allow delete: if isOwner(userId) && isValidId(budgetId);
       }
 
